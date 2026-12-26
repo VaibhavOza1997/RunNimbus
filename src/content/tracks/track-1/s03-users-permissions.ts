@@ -239,6 +239,10 @@ export const s03UsersPermissions: SessionFile = {
     start: {
       cwd: '/home/student',
       files: ['/home/student/hello.sh', '/home/student/notes.txt', '/home/student/projects/'],
+      details: {
+        '/home/student/hello.sh': { mode: 'rw-r--r--', size: 37, runs: 'Hello from a script' },
+        '/home/student/notes.txt': { size: 9 },
+      },
     },
     commands: [
       { pattern: 'whoami', output: 'student' },
@@ -246,12 +250,6 @@ export const s03UsersPermissions: SessionFile = {
         pattern: 'id',
         output: 'uid=1000(student) gid=1000(student) groups=1000(student),27(sudo)',
       },
-      {
-        pattern: 'ls -l hello.sh',
-        output: '-rw-r--r-- 1 student student 37 Dec 26 01:05 hello.sh',
-      },
-      { pattern: 'chmod u+x hello.sh', output: '' },
-      { pattern: './hello.sh', output: 'Hello from a script' },
     ],
   },
 };

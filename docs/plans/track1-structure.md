@@ -110,7 +110,7 @@ Checklist on every suggestion and in the Field Guide: **What does it change? As 
 
 1. **Shuffle options** at render time, with the seed fixed per attempt. *Tiny effort; without it, scores mean nothing.*
 2. **`Choice.feedback?`** for feedback per option. *Small.*
-3. **Practice terminal fixes:** handle `./script`, a `read` builtin, a `chmod` that changes state (so `x` appears), and "Permission denied" before `chmod`. *Small to medium.*
+3. **Practice terminal fixes:** handle `./script`, a `read` builtin, a `chmod` that changes state (so `x` appears), and "Permission denied" before `chmod`. *Small to medium.* **Done (D44):** `./script`, a `chmod` that changes state, `ls -l` built from it, and "Permission denied" before `chmod`. Still open: a `read` builtin that waits for input.
 4. **"Why is it safe?" step** for `correct` challenges, reusing `riskChoices`. *Small.*
 5. **A nudge rung** before "show me" (`CloudyLines.nudge?`). *Small.*
 6. **End-of-session replay** of missed stages (flow state only, no storage). *Small to medium.*

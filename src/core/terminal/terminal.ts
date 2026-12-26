@@ -1,7 +1,7 @@
 // Per-session practice terminal. See specs/practice-terminal.
 // Nothing is executed: input is only compared with the session's expected commands, and the
 // pretend file list is plain data. Reopening a session calls createTerminal again (fresh state).
-import type { TerminalScript } from '@/core/content/types';
+import type { TerminalFileDetails, TerminalScript } from '@/core/content/types';
 import { match } from '@/core/matcher/match';
 import { tokenize } from '@/core/matcher/tokenize';
 
@@ -13,7 +13,13 @@ export interface TerminalLine {
 export interface TerminalState {
   script: TerminalScript;
   /** Present only for Linux-basics sessions, which have a pretend folder tree. */
-  fs: { home: string; cwd: string; entries: string[] } | null;
+  fs: {
+    home: string;
+    cwd: string;
+    entries: string[];
+    /** Mode, size and run output by absolute path; missing means the defaults. */
+    meta: Record<string, TerminalFileDetails>;
+  } | null;
 }
 
 export interface RunResult {
@@ -23,15 +29,18 @@ export interface RunResult {
   clear: boolean;
 }
 
-const STATEFUL = ['cd', 'mkdir', 'rm', 'cp', 'mv', 'touch'];
+const STATEFUL = ['cd', 'mkdir', 'rm', 'cp', 'mv', 'touch', 'chmod'];
 const READ_ONLY = ['ls', 'pwd', 'cat'];
 const NOT_IN_SESSION =
   'That command is not part of this session, so nothing happened. Type help to see what this session knows.';
 
 export function createTerminal(script: TerminalScript): TerminalState {
   if (!script.start) return { script, fs: null };
-  const { cwd, files } = script.start;
-  return { script, fs: { home: cwd, cwd, entries: normaliseEntries([`${cwd}/`, ...files]) } };
+  const { cwd, files, details = {} } = script.start;
+  return {
+    script,
+    fs: { home: cwd, cwd, entries: normaliseEntries([`${cwd}/`, ...files]), meta: { ...details } },
+  };
 }
 
 export function run(state: TerminalState, rawInput: string): RunResult {
@@ -60,6 +69,7 @@ export function run(state: TerminalState, rawInput: string): RunResult {
 
   const { tokens } = tokenize(input);
   const verb = tokens[0];
+  if (state.fs && /^(\.{1,2}\/|\/|~\/)/.test(verb)) return done(runFile(state.fs, verb));
   if (state.fs && (STATEFUL.includes(verb) || READ_ONLY.includes(verb))) {
     const result = runBuiltin(state, tokens);
     return done(result.lines, result.state);
@@ -73,7 +83,12 @@ export function run(state: TerminalState, rawInput: string): RunResult {
 
 function helpLines(state: TerminalState): TerminalLine[] {
   const known = state.script.commands.map(c => c.pattern);
-  if (state.fs) known.push(...READ_ONLY, ...STATEFUL);
+  if (state.fs) {
+    known.push(...READ_ONLY, ...STATEFUL);
+    const { fs } = state;
+    for (const [path, meta] of Object.entries(fs.meta))
+      if (meta.runs !== undefined && isFile(fs, path)) known.push(`./${nameOf(path)}`);
+  }
   return [
     {
       kind: 'note',
@@ -161,8 +176,93 @@ const inside = (fs: Fs, path: string) => path === fs.home || path.startsWith(`${
 const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/')) || '/';
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
+// Ubuntu's defaults for a normal user (umask 002), matching the listings in session 1.
+const DEFAULT_FILE_MODE = 'rw-rw-r--';
+const DEFAULT_DIR_MODE = 'rwxrwxr-x';
+const modeOf = (fs: Fs, path: string) =>
+  fs.meta[path]?.mode ?? (isDir(fs, path) ? DEFAULT_DIR_MODE : DEFAULT_FILE_MODE);
+const WHO: Record<string, number[]> = { u: [0], g: [3], o: [6], a: [0, 3, 6] };
+const BIT: Record<string, number> = { r: 0, w: 1, x: 2 };
+
+/**
+ * A new mode after `chmod spec`, or null when the spec is not valid. Takes three octal digits
+ * (`755`) or symbolic changes (`u+x`, `go-w`, `a=r`, comma-separated). No "who" means everyone.
+ */
+export function changeMode(mode: string, spec: string): string | null {
+  if (/^[0-7]{3}$/.test(spec))
+    return [...spec]
+      .map(d => {
+        const n = Number(d);
+        return (n & 4 ? 'r' : '-') + (n & 2 ? 'w' : '-') + (n & 1 ? 'x' : '-');
+      })
+      .join('');
+  const out = [...mode];
+  for (const part of spec.split(',')) {
+    const m = /^([ugoa]*)([+\-=])([rwx]*)$/.exec(part);
+    if (!m) return null;
+    const [, who, op, perms] = m;
+    const starts = [...new Set([...(who || 'a')].flatMap(w => WHO[w]))];
+    for (const start of starts) {
+      if (op === '=') for (const p of 'rwx') out[start + BIT[p]] = '-';
+      for (const p of perms) out[start + BIT[p]] = op === '-' ? '-' : p;
+    }
+  }
+  return out.join('');
+}
+
+interface Listed {
+  path: string;
+  /** Shown name: the file name, or `.` and `..` for `ls -la`. */
+  name: string;
+  dir: boolean;
+}
+
+/** A folder's link count, as ls -l shows it: 2 plus one for each folder inside it. */
+const linksOf = (fs: Fs, path: string) =>
+  2 + fs.entries.filter(e => e.endsWith('/') && parentOf(e.slice(0, -1)) === path).length;
+
+const sizeOf = (fs: Fs, item: Listed) => (item.dir ? 4096 : (fs.meta[item.path]?.size ?? 0));
+
+/** `ls -l` lines. Dates are fixed: the pretend files never change their time. */
+function longListing(fs: Fs, items: Listed[], withTotal: boolean): string {
+  const owner = nameOf(fs.home);
+  const width = Math.max(...items.map(i => String(sizeOf(fs, i)).length));
+  // Disk blocks in 1K units: 4 for a folder or a file with something in it, 0 for an empty file.
+  const total = items.reduce((n, i) => n + (sizeOf(fs, i) === 0 ? 0 : 4), 0);
+  const lines = items.map(i => {
+    const mode = fs.meta[i.path]?.mode ?? (i.dir ? DEFAULT_DIR_MODE : DEFAULT_FILE_MODE);
+    const size = String(sizeOf(fs, i)).padStart(width);
+    return `${i.dir ? 'd' : '-'}${mode} ${i.dir ? linksOf(fs, i.path) : 1} ${owner} ${owner} ${size} Dec 26 01:05 ${i.name}`;
+  });
+  return [...(withTotal ? [`total ${total}`] : []), ...lines].join('\n');
+}
+
+/** `./hello.sh`: runs only a file whose owner has x, as bash would. */
+function runFile(fs: Fs, command: string): TerminalLine[] {
+  const target = resolve(fs, command);
+  if (!inside(fs, target))
+    return [{ kind: 'note', text: `${target} is outside the practice folder. ${NOT_IN_SESSION}` }];
+  if (isDir(fs, target)) return [{ kind: 'error', text: `bash: ${command}: Is a directory` }];
+  if (!isFile(fs, target))
+    return [{ kind: 'error', text: `bash: ${command}: No such file or directory` }];
+  if (modeOf(fs, target)[2] !== 'x')
+    return [
+      { kind: 'error', text: `bash: ${command}: Permission denied` },
+      { kind: 'note', text: `${nameOf(target)} has no x (run) permission yet. ls -l shows it.` },
+    ];
+  const output = fs.meta[target]?.runs ?? '';
+  return output === '' ? [] : [{ kind: 'output', text: output }];
+}
+
 function withFs(state: TerminalState, fs: Fs): TerminalState {
-  return { ...state, fs: { ...fs, entries: normaliseEntries(fs.entries) } };
+  const entries = normaliseEntries(fs.entries);
+  // Details of deleted files go too, so a new file with the same name starts with the defaults.
+  const meta = Object.fromEntries(
+    Object.entries(fs.meta).filter(
+      ([path]) => entries.includes(path) || entries.includes(`${path}/`)
+    )
+  );
+  return { ...state, fs: { ...fs, entries, meta } };
 }
 
 function applyEffect(
@@ -186,6 +286,7 @@ function runBuiltin(
 ): { state: TerminalState; lines: TerminalLine[] } {
   const fs = state.fs!;
   const [verb, ...args] = tokens;
+  if (verb === 'chmod') return chmod(state, args);
   const flags = args.filter(a => a.startsWith('-')).join('');
   const paths = args.filter(a => !a.startsWith('-'));
   const err = (text: string) => ({ state, lines: [{ kind: 'error' as const, text }] });
@@ -203,12 +304,33 @@ function runBuiltin(
     case 'pwd':
       return { state, lines: [{ kind: 'output', text: fs.cwd }] };
     case 'ls': {
+      const long = flags.includes('l');
       const dir = paths[0] ? resolve(fs, paths[0]) : fs.cwd;
+      if (isFile(fs, dir)) {
+        const item = { path: dir, name: paths[0], dir: false };
+        return {
+          state,
+          lines: [{ kind: 'output', text: long ? longListing(fs, [item], false) : paths[0] }],
+        };
+      }
       if (!isDir(fs, dir)) return err(`ls: cannot access '${paths[0]}': No such file or directory`);
-      const names = fs.entries
+      // -a shows hidden files plus . and ..; -A shows hidden files only.
+      const dots: Listed[] = flags.includes('a')
+        ? [
+            { path: dir, name: '.', dir: true },
+            { path: parentOf(dir), name: '..', dir: true },
+          ]
+        : [];
+      const children: Listed[] = fs.entries
         .filter(e => e !== `${dir}/` && parentOf(e.replace(/\/$/, '')) === dir)
-        .map(e => nameOf(e.replace(/\/$/, '')))
-        .filter(n => flags.includes('a') || !n.startsWith('.'));
+        .map(e => {
+          const path = e.replace(/\/$/, '');
+          return { path, name: nameOf(path), dir: e.endsWith('/') };
+        })
+        .filter(c => /[aA]/.test(flags) || !c.name.startsWith('.'));
+      const items = [...dots, ...children];
+      if (long) return { state, lines: [{ kind: 'output', text: longListing(fs, items, true) }] };
+      const names = items.map(i => i.name);
       return { state, lines: names.length ? [{ kind: 'output', text: names.join('  ') }] : [] };
     }
     case 'cd': {
@@ -286,8 +408,39 @@ function runBuiltin(
         return err(`${verb}: cannot stat '${paths[0]}': No such file or directory`);
       const dest = isDir(fs, to) ? `${to}/${nameOf(from)}` : to;
       const kept = verb === 'mv' ? fs.entries.filter(e => e !== from) : fs.entries;
-      return { state: withFs(state, { ...fs, entries: [...kept, dest] }), lines: [] };
+      const meta = { ...fs.meta };
+      if (fs.meta[from]) meta[dest] = fs.meta[from];
+      else delete meta[dest];
+      if (verb === 'mv') delete meta[from];
+      return { state: withFs(state, { ...fs, entries: [...kept, dest], meta }), lines: [] };
     }
   }
   return { state, lines: [{ kind: 'note', text: NOT_IN_SESSION }] };
+}
+
+function chmod(
+  state: TerminalState,
+  args: string[]
+): { state: TerminalState; lines: TerminalLine[] } {
+  const fs = state.fs!;
+  const err = (text: string) => ({ state, lines: [{ kind: 'error' as const, text }] });
+  const [spec, ...paths] = args;
+  if (!spec || !paths.length)
+    return err(spec ? `chmod: missing operand after '${spec}'` : 'chmod: missing operand');
+  if (changeMode(DEFAULT_FILE_MODE, spec) === null) return err(`chmod: invalid mode: '${spec}'`);
+  const meta = { ...fs.meta };
+  for (const p of paths) {
+    const target = resolve(fs, p);
+    if (!inside(fs, target))
+      return {
+        state,
+        lines: [
+          { kind: 'note', text: `${target} is outside the practice folder. ${NOT_IN_SESSION}` },
+        ],
+      };
+    if (!isFile(fs, target) && !isDir(fs, target))
+      return err(`chmod: cannot access '${p}': No such file or directory`);
+    meta[target] = { ...meta[target], mode: changeMode(modeOf(fs, target), spec)! };
+  }
+  return { state: withFs(state, { ...fs, meta }), lines: [] };
 }
