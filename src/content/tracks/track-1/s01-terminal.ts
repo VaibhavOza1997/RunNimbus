@@ -39,9 +39,17 @@ export const s01Terminal: SessionFile = {
         },
         {
           kind: 'text',
+          text: 'Spaces separate the parts. So a space in the wrong place changes the command: `ls my projects` asks for two folders, one called `my` and one called `projects`.',
+        },
+        {
+          kind: 'text',
           text: 'Three commands help you find your way: `pwd` prints the folder you are in, `ls` lists what is inside it, and `cd` moves you somewhere else. `cd ..` goes up one folder.',
         },
         { kind: 'code', lines: ['pwd', 'ls', 'cd projects', 'cd ..'], copyable: true },
+        {
+          kind: 'text',
+          text: 'Many commands print nothing when they work. After `cd projects` you just get a new prompt. No output often means it worked. If something goes wrong, the terminal prints an error message.',
+        },
         {
           kind: 'text',
           text: 'Some files are hidden: their names start with a dot, and they usually hold settings. A plain `ls` skips them. `ls -a` shows them, and `ls -la` shows them with details.',
@@ -60,9 +68,68 @@ export const s01Terminal: SessionFile = {
         },
       ],
     },
-    challengeIds: [ids.challenge('ch-s01-list-all')],
+    challengeIds: [ids.challenge('ch-s01-share-hidden'), ids.challenge('ch-s01-list-all')],
   },
   challenges: [
+    {
+      id: ids.challenge('ch-s01-share-hidden'),
+      sessionId: session,
+      kind: 'works-but-risky',
+      testsConceptIds: ['c-hidden-files', 'c-command-parts'].map(ids.concept),
+      aiSuggestion: {
+        lines: ['# Check that nothing private is in this folder before I share it', 'ls'],
+        mistakeId: ids.mistake('m-ls-misses-hidden'),
+      },
+      riskChoices: [
+        {
+          id: 'hidden',
+          text: 'Plain `ls` skips hidden files, so a private settings file is missed',
+          isRight: true,
+        },
+        {
+          id: 'none',
+          text: 'No risk: if `ls` shows nothing private, the folder has nothing private',
+          isRight: false,
+          feedback:
+            'That is what `ls` makes it look like. But plain `ls` skips every name that starts with a dot, and settings files often do.',
+        },
+        {
+          id: 'mine',
+          text: '`ls` only shows files you made, not ones that other programs made',
+          isRight: false,
+          feedback:
+            'It does not care who made a file. `ls` lists everything in the folder except names that start with a dot.',
+        },
+      ],
+      fix: {
+        kind: 'typed',
+        accepted: ['ls -a', 'ls -la', 'ls -al', 'ls -a -l', 'ls -l -a', 'ls -A'],
+        nearMisses: [
+          {
+            input: 'ls -l',
+            hint: '`-l` adds details, but it still skips names that start with a dot. Which flag shows hidden files?',
+          },
+          {
+            input: 'ls',
+            hint: 'That is the same as before. Add the flag that shows hidden files too.',
+          },
+          {
+            input: 'ls a',
+            hint: 'Close. Without the dash, `a` is an argument: a folder called `a`. Flags start with `-`.',
+          },
+        ],
+      },
+      corrected: {
+        lines: ['# Check that nothing private is in this folder before I share it', 'ls -a'],
+        copyable: true,
+      },
+      cloudy: {
+        onCorrect:
+          'Yes: `ls -a` shows hidden files too, so you see the whole folder before you share it.',
+        onWrong:
+          'Think about which files a plain `ls` leaves out. Could something private be among them?',
+      },
+    },
     {
       id: ids.challenge('ch-s01-list-all'),
       sessionId: session,
@@ -70,6 +137,27 @@ export const s01Terminal: SessionFile = {
       testsConceptIds: ['c-hidden-files', 'c-command-parts'].map(ids.concept),
       aiSuggestion: { lines: ['# Show everything in this folder, hidden files too', 'ls -la'] },
       corrected: { lines: ['ls -la'], copyable: true },
+      safeChoices: [
+        {
+          id: 'reads',
+          text: '`ls` only reads: it lists the files and changes nothing',
+          isRight: true,
+        },
+        {
+          id: 'short',
+          text: 'It is very short, and a short command cannot do any harm at all',
+          isRight: false,
+          feedback:
+            'Some short commands delete files. Length does not make a command safe. What matters is what the program does.',
+        },
+        {
+          id: 'hides',
+          text: '`-a` hides private files, so nobody else can see them',
+          isRight: false,
+          feedback:
+            'It is the other way round: `-a` shows hidden files. And showing a list on your own screen changes nothing.',
+        },
+      ],
       cloudy: {
         onCorrect: 'Right: `-l` adds details and `-a` includes hidden files, and `ls` only reads.',
         onWrong:

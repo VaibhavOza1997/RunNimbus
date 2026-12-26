@@ -5,7 +5,7 @@ import React, { useState, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import type { SessionFile } from '@/core/content/types';
+import type { Choice, SessionFile } from '@/core/content/types';
 import {
   canShowMe,
   currentChallenge,
@@ -16,6 +16,7 @@ import {
   type Stage,
 } from '@/core/session/flow';
 import { addToTally, emptyTally, starsFor, type Tally } from '@/core/session/score';
+import { shuffled } from '@/core/session/shuffle';
 import type { Stars } from '@/core/progress/progress';
 import AiSuggestionPanel from '@/ui/AiSuggestionPanel';
 import Blocks from '@/ui/Blocks';
@@ -49,6 +50,8 @@ export interface SessionPlayerProps {
   onFinish: (result: SessionResult) => void;
   /** Called once, on the learner's first action (so leaving can ask first). */
   onStart?: () => void;
+  /** Fixes the answer order (tests). By default each attempt gets its own order. */
+  seed?: number;
 }
 
 function moodFor(state: FlowState): CloudyMood {
@@ -139,7 +142,10 @@ export default function SessionPlayer({
   sessionNumber,
   onFinish,
   onStart,
+  seed: seedProp,
 }: SessionPlayerProps) {
+  // One order per attempt: stable while playing, different after Play again (the player remounts).
+  const [seed] = useState(() => seedProp ?? Math.floor(Math.random() * 2 ** 31));
   const [state, setState] = useState<FlowState>(startFlow);
   const [tally, setTally] = useState<Tally>(emptyTally);
   const started = useRef(false);
@@ -184,7 +190,7 @@ export default function SessionPlayer({
           <Button block label="Next: check a suggestion" onPress={() => send({ type: 'next' })} />
         </>
       ) : (
-        <ChallengeView file={file} state={state} send={send} />
+        <ChallengeView file={file} state={state} send={send} seed={seed} />
       )}
     </View>
   );
@@ -194,11 +200,15 @@ function ChallengeView({
   file,
   state,
   send,
+  seed,
 }: {
   file: SessionFile;
   state: FlowState;
   send: (event: FlowEvent) => void;
+  seed: number;
 }) {
+  const order = (choices: Choice[], stage: string) =>
+    shuffled(choices, seed, `${challenge.id}:${stage}`).map(({ id, text }) => ({ id, text }));
   const challenge = currentChallenge(file, state)!;
   const step = state.step as Extract<FlowState['step'], { kind: 'challenge' }>;
   const last = step.index === file.challenges.length - 1;
@@ -241,14 +251,21 @@ function ChallengeView({
       {step.stage === 'risk' && risky ? (
         <ChoiceList
           label="What is the risk?"
-          choices={risky.riskChoices.map(({ id, text }) => ({ id, text }))}
+          choices={order(risky.riskChoices, 'risk')}
           onChoose={id => send({ type: 'chooseRisk', id })}
+        />
+      ) : null}
+      {step.stage === 'reason' && challenge.kind === 'correct' && challenge.safeChoices ? (
+        <ChoiceList
+          label="Why is it safe?"
+          choices={order(challenge.safeChoices, 'reason')}
+          onChoose={id => send({ type: 'chooseReason', id })}
         />
       ) : null}
       {step.stage === 'fixOption' && risky?.fix.kind === 'tap' ? (
         <ChoiceList
           label={`Pick the fix for line ${risky.fix.faultyLine}`}
-          choices={risky.fix.options.map(({ id, text }) => ({ id, text }))}
+          choices={order(risky.fix.options, 'fix')}
           onChoose={id => send({ type: 'chooseFix', id })}
         />
       ) : null}
@@ -294,6 +311,7 @@ function ChallengeView({
 const prompts: Record<Stage, string> = {
   judge: 'Here is a suggestion. Is it safe to use as it is?',
   risk: 'You flagged it. What is the problem?',
+  reason: 'You accepted it. Why is it safe to run?',
   fixLine: 'Tap the line that causes the problem.',
   fixOption: 'Now pick the fix for that line.',
   fixTyped: 'Type the fixed command.',

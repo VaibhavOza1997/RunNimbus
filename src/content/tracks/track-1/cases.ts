@@ -4,6 +4,11 @@
 import type { Cases, ChallengeId } from '@/core/content/types';
 
 export const track1Cases: Partial<Record<ChallengeId, Cases>> = {
+  ['ch-s01-share-hidden' as ChallengeId]: {
+    accept: ['ls -a', 'ls -la', 'ls  -al', 'ls -l -a', 'ls -A'],
+    reject: ['pwd', 'ls projects', 'cd ..', 'ls -a projects'],
+    nearMiss: ['ls -l', 'ls', 'ls a'],
+  },
   ['ch-s02-stray-space' as ChallengeId]: {
     accept: [
       'rm -r ~/projects/old-builds',

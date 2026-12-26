@@ -3,12 +3,14 @@
 //
 // Parts always run in order: teach → practice → consequence → each challenge.
 // A challenge runs: judge (accept or flag) → name the risk → fix (tap a line then an option,
-// or type a command) → result with the corrected version. A correct suggestion ends at judge.
+// or type a command) → result with the corrected version. A correct suggestion ends at judge, or
+// asks "why is it safe?" (the reason stage) when it has safe choices. A wrong option that has its
+// own feedback shows that instead of Cloudy's general line.
 // Wrong answers never cost anything; after two misses on the same step, "show me" is offered.
 import type { Challenge, SessionFile } from '@/core/content/types';
 import { match } from '@/core/matcher/match';
 
-export type Stage = 'judge' | 'risk' | 'fixLine' | 'fixOption' | 'fixTyped' | 'result';
+export type Stage = 'judge' | 'risk' | 'reason' | 'fixLine' | 'fixOption' | 'fixTyped' | 'result';
 
 export type Step =
   | { kind: 'teach' }
@@ -38,6 +40,7 @@ export type FlowEvent =
   | { type: 'accept' }
   | { type: 'flag' }
   | { type: 'chooseRisk'; id: string }
+  | { type: 'chooseReason'; id: string }
   | { type: 'selectLine'; line: number }
   | { type: 'chooseFix'; id: string }
   | { type: 'typeFix'; input: string }
@@ -135,9 +138,10 @@ export function reduce(file: SessionFile, state: FlowState, event: FlowEvent): F
   switch (stage) {
     case 'judge':
       if (event.type === 'accept') {
-        return challenge.kind === 'correct'
-          ? passed(state, index, challenge.cloudy.onAccept ?? challenge.cloudy.onCorrect)
-          : miss(state, challenge.cloudy.onWrong);
+        if (challenge.kind !== 'correct') return miss(state, challenge.cloudy.onWrong);
+        return challenge.safeChoices?.length
+          ? at(index, 'reason')
+          : passed(state, index, challenge.cloudy.onAccept ?? challenge.cloudy.onCorrect);
       }
       if (event.type === 'flag') {
         return challenge.kind === 'correct'
@@ -146,11 +150,21 @@ export function reduce(file: SessionFile, state: FlowState, event: FlowEvent): F
       }
       return state;
 
-    case 'risk':
+    case 'risk': {
       if (event.type !== 'chooseRisk' || challenge.kind === 'correct') return state;
-      return challenge.riskChoices.find(c => c.id === event.id)?.isRight
+      const chosen = challenge.riskChoices.find(c => c.id === event.id);
+      return chosen?.isRight
         ? at(index, fixStage(challenge))
-        : miss(state, challenge.cloudy.onWrong);
+        : miss(state, chosen?.feedback ?? challenge.cloudy.onWrong);
+    }
+
+    case 'reason': {
+      if (event.type !== 'chooseReason' || challenge.kind !== 'correct') return state;
+      const chosen = challenge.safeChoices?.find(c => c.id === event.id);
+      return chosen?.isRight
+        ? passed(state, index, challenge.cloudy.onAccept ?? challenge.cloudy.onCorrect)
+        : miss(state, chosen?.feedback ?? challenge.cloudy.onWrong);
+    }
 
     case 'fixLine':
       if (
@@ -172,9 +186,12 @@ export function reduce(file: SessionFile, state: FlowState, event: FlowEvent): F
         challenge.fix.kind !== 'tap'
       )
         return state;
-      return challenge.fix.options.find(o => o.id === event.id)?.isRight
-        ? passed(state, index, challenge.cloudy.onCorrect)
-        : miss(state, challenge.cloudy.onWrong);
+      {
+        const chosen = challenge.fix.options.find(o => o.id === event.id);
+        return chosen?.isRight
+          ? passed(state, index, challenge.cloudy.onCorrect)
+          : miss(state, chosen?.feedback ?? challenge.cloudy.onWrong);
+      }
 
     case 'fixTyped': {
       if (
@@ -199,7 +216,10 @@ export function reduce(file: SessionFile, state: FlowState, event: FlowEvent): F
 /** The event that answers the current stage correctly, used by "show me". */
 function solution(challenge: Challenge, state: FlowState): FlowEvent {
   const stage = state.step.kind === 'challenge' ? state.step.stage : 'result';
-  if (challenge.kind === 'correct') return { type: 'accept' };
+  if (challenge.kind === 'correct')
+    return stage === 'reason'
+      ? { type: 'chooseReason', id: challenge.safeChoices!.find(c => c.isRight)!.id }
+      : { type: 'accept' };
   switch (stage) {
     case 'judge':
       return { type: 'flag' };

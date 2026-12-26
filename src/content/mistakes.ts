@@ -4,6 +4,26 @@ import { ids, type Mistake } from '@/core/content/types';
 
 export const mistakes: Mistake[] = [
   {
+    id: ids.mistake('m-ls-misses-hidden'),
+    title: 'A plain ls before sharing',
+    category: 'secrets',
+    conceptId: ids.concept('c-hidden-files'),
+    explanation:
+      'A plain `ls` skips names that start with a dot, and those hidden files often hold settings, passwords or tokens. Check a folder with `ls -a` before you share it.',
+    sourceNote:
+      'GNU coreutils manual, "ls invocation": `-a` lists entries whose names begin with `.`; OWASP Secrets Management Cheat Sheet.',
+  },
+  {
+    id: ids.mistake('m-relative-path-rm'),
+    title: 'A relative path in rm',
+    category: 'destructive-command',
+    conceptId: ids.concept('c-paths'),
+    explanation:
+      'A path with no `/` or `~` at the start begins in whatever folder you are in now. `rm -r logs` deletes the `logs` folder that is here, which may not be the one you meant.',
+    sourceNote:
+      'GNU Bash manual and POSIX, "Pathname resolution": a relative path is resolved from the current working directory.',
+  },
+  {
     id: ids.mistake('m-rm-stray-space'),
     title: 'A stray space in rm',
     category: 'destructive-command',
