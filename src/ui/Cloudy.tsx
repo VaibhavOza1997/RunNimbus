@@ -16,6 +16,8 @@ export const CLOUDY_MOODS: readonly CloudyMood[] = ['idle', 'happy', 'lookTogeth
 export interface CloudyProps {
   mood?: CloudyMood;
   size?: number;
+  /** Draw the pale-blue disc behind Cloudy (off when Cloudy sits on a sticker). */
+  backdrop?: boolean;
   color?: string;
 }
 
@@ -25,7 +27,12 @@ const INK = Colors.textPrimary;
 /** The still tilt used for "let's look together", in degrees. */
 const LOOK_TILT = -8;
 
-export default function Cloudy({ mood = 'idle', size = 120, color = DEFAULT_COLOR }: CloudyProps) {
+export default function Cloudy({
+  mood = 'idle',
+  size = 120,
+  color = DEFAULT_COLOR,
+  backdrop = true,
+}: CloudyProps) {
   const reduceMotion = useReducedMotion();
   // One pair of animated values for the component's lifetime (lazy state, so they are created once).
   const [translateY] = useState(() => new Animated.Value(0));
@@ -120,7 +127,7 @@ export default function Cloudy({ mood = 'idle', size = 120, color = DEFAULT_COLO
         alignItems: 'center',
         justifyContent: 'flex-end',
         borderRadius: size / 2,
-        backgroundColor: Colors.primarySoft,
+        backgroundColor: backdrop ? Colors.primarySoft : 'transparent',
       }}
     >
       <Animated.View style={animatedStyle}>

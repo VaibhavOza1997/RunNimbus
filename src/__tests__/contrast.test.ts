@@ -41,6 +41,13 @@ const pairs: Pair[] = [
   ['border', 'surface', NON_TEXT],
   ['border', 'background', NON_TEXT],
   ['textPrimary', 'background', NON_TEXT], // focus outline on light backgrounds
+  // Stickers
+  ['textPrimary', 'sticker', TEXT],
+  ['textSecondary', 'paperGrid', TEXT], // muted text crossing a grid line
+  ['textPrimary', 'stickerPeach', TEXT],
+  ['stickerPeachText', 'stickerPeach', TEXT],
+  ['primary', 'primarySoft', TEXT],
+  ['ink', 'background', NON_TEXT], // sticker outlines
   // Dark blocks
   ['onDark', 'terminalBg', TEXT],
   ['onDarkMuted', 'terminalBg', TEXT],

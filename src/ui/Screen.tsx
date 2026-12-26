@@ -1,14 +1,20 @@
-// Page frame shared by every screen (openspec/changes/production-ready-site): page head, site header,
-// one main column and the footer. Header and footer scroll with the page so large text on a small
-// phone keeps the whole screen for content (accessibility spec, "Readable text at any size").
-import React from 'react';
+// Page frame shared by every screen (openspec/changes/production-ready-site, sticker-notebook): page
+// head, a header with the runnimbus_ wordmark, one main column on graph paper, a small footer and the
+// app's tab bar (Station, Field Guide, You). Sessions use the "focus" frame: a back button, no tab bar.
+// The header scrolls with the page so large text on a small phone keeps the screen for content.
+import React, { useState } from 'react';
+import { type Href, Link, usePathname } from 'expo-router';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import AppLink from '@/ui/AppLink';
-import Cloudy from '@/ui/Cloudy';
-import { ISSUES_URL, REPO_URL, SESSIONS_ANCHOR, SITE_URL } from '@/ui/paths';
+import Button from '@/ui/Button';
+import FocusPressable from '@/ui/FocusPressable';
+import LinkButton from '@/ui/LinkButton';
+import { ISSUES_URL, REPO_URL, SITE_URL } from '@/ui/paths';
 import PlainLink from '@/ui/PlainLink';
-import { Colors, Spacing, Typography } from '@/ui/theme';
+import { Colors, paperBackground, Radius, Spacing, Sticker, Typography } from '@/ui/theme';
+import Wordmark from '@/ui/Wordmark';
 
 export const SITE_NAME = 'RunNimbus';
 
@@ -37,6 +43,9 @@ function PageHead({ meta }: { meta: PageMeta }) {
       <title>{title}</title>
       {meta.description ? <meta name="description" content={meta.description} /> : null}
       <meta name="theme-color" content={Colors.background} />
+      {/* Self-hosted fonts (D39): one same-site stylesheet, the main font fetched early. */}
+      <link rel="preload" href="/fonts/Rubik.woff2" as="font" type="font/woff2" crossOrigin="" />
+      <link rel="stylesheet" href="/fonts/fonts.css" precedence="default" />
       {share ? <meta property="og:type" content="website" /> : null}
       {share ? <meta property="og:site_name" content={SITE_NAME} /> : null}
       {share ? <meta property="og:title" content={title} /> : null}
@@ -50,29 +59,110 @@ function PageHead({ meta }: { meta: PageMeta }) {
   );
 }
 
-function SiteHeader() {
+export type Tab = 'station' | 'guide' | 'you';
+
+const TABS: { id: Tab; label: string; href: string }[] = [
+  { id: 'station', label: 'Station', href: '/' },
+  { id: 'guide', label: 'Field Guide', href: '/field-guide' },
+  { id: 'you', label: 'You', href: '/settings' },
+];
+
+function BackArrow() {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24" aria-hidden>
+      <Path
+        d="M15 5l-7 7 7 7"
+        stroke={Colors.ink}
+        strokeWidth={2.8}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function SiteHeader({ right, back }: { right?: React.ReactNode; back?: BackLink }) {
+  const [asking, setAsking] = useState(false);
+  const guarded = Boolean(back?.confirm);
   return (
     <View style={styles.header}>
-      <View style={[styles.bar, styles.wideBar]}>
+      <View style={styles.bar}>
         <View style={styles.brand}>
-          <View aria-hidden>
-            <Cloudy mood="idle" size={32} />
+          {back && guarded ? (
+            <FocusPressable
+              role="button"
+              aria-label={back.label}
+              aria-expanded={asking}
+              onPress={() => setAsking(a => !a)}
+              style={({ focused }) => [styles.back, focused && styles.backFocused]}
+              testID="back-link"
+            >
+              <BackArrow />
+            </FocusPressable>
+          ) : back ? (
+            <Link
+              href={back.href as Href}
+              aria-label={back.label}
+              style={styles.back}
+              testID="back-link"
+            >
+              <BackArrow />
+            </Link>
+          ) : null}
+          {back ? (
+            // In the focus frame the back button is the one way out, so a guarded exit stays guarded.
+            <View style={styles.wordmark}>
+              <Wordmark />
+            </View>
+          ) : (
+            <AppLink href="/" style={styles.wordmark} label={`${SITE_NAME}, home`}>
+              <Wordmark />
+            </AppLink>
+          )}
+        </View>
+        {right}
+      </View>
+      {back?.confirm && asking ? (
+        <View
+          role="alertdialog"
+          aria-label="Leave this session?"
+          style={styles.leave}
+          testID="leave-confirm"
+        >
+          <Text style={styles.leaveText}>{back.confirm}</Text>
+          <View style={styles.leaveRow}>
+            <Button label="Keep playing" onPress={() => setAsking(false)} />
+            <LinkButton href={back.href} variant="secondary">
+              Leave session
+            </LinkButton>
           </View>
-          <AppLink href="/" style={styles.wordmark} label={`${SITE_NAME}, home`}>
-            {SITE_NAME}
-          </AppLink>
         </View>
-        <View role="navigation" aria-label="Site" style={styles.nav}>
-          <PlainLink href={SESSIONS_ANCHOR} style={styles.navLink}>
-            Sessions
-          </PlainLink>
-          <AppLink href="/field-guide" style={styles.navLink}>
-            Field Guide
-          </AppLink>
-          <AppLink href="/privacy" style={styles.navLink}>
-            Privacy
-          </AppLink>
-        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** The app's main navigation. Fixed to the bottom of the window on the web, like an app. */
+function TabBar({ active }: { active?: Tab }) {
+  // aria-current only on the page itself; child pages (Privacy under You) keep the highlight alone.
+  const path = usePathname().replace(/\/+$/, '') || '/';
+  return (
+    <View style={styles.tabBar}>
+      <View role="navigation" aria-label="Main" style={styles.tabRow}>
+        {TABS.map(tab => {
+          const current = tab.id === active;
+          return (
+            <Link
+              key={tab.id}
+              href={tab.href as Href}
+              aria-current={current && path === tab.href ? 'page' : undefined}
+              style={[styles.tab, current && styles.tabCurrent]}
+            >
+              {tab.label}
+            </Link>
+          );
+        })}
       </View>
     </View>
   );
@@ -81,7 +171,7 @@ function SiteHeader() {
 function SiteFooter() {
   return (
     <View role="contentinfo" style={styles.footer}>
-      <View style={[styles.bar, styles.wideBar, styles.footerBar]}>
+      <View style={[styles.bar, styles.footerBar]}>
         <Text style={styles.footerText}>
           RunNimbus is a free learning project. No accounts, no ads, no tracking.
         </Text>
@@ -104,33 +194,53 @@ function SiteFooter() {
   );
 }
 
+export interface BackLink {
+  href: string;
+  label: string;
+  /** When set, the back button asks before leaving and shows this text. */
+  confirm?: string;
+}
+
 export default function Screen({
   title,
   meta,
   wide = false,
+  tab,
+  focus,
+  headerRight,
   children,
 }: {
   /** Visible page heading (the one H1). The home page omits it and sets its own. */
   title?: string;
   meta?: PageMeta;
-  /** Wider column for the home page; reading pages stay at a comfortable line length. */
+  /** Wider column for pages with grids; reading pages stay at a comfortable line length. */
   wide?: boolean;
+  /** The tab bar entry to mark as the current page. */
+  tab?: Tab;
+  /** Focus frame for sessions: a back button in the header, no tab bar or footer. */
+  focus?: BackLink;
+  /** Small items at the right of the header, such as the star count. */
+  headerRight?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-      <PageHead meta={meta ?? { title }} />
-      <SiteHeader />
-      <View role="main" style={[styles.column, wide && styles.wideColumn]}>
-        {title ? (
-          <Text role="heading" aria-level={1} style={styles.title}>
-            {title}
-          </Text>
-        ) : null}
-        {children}
-      </View>
-      <SiteFooter />
-    </ScrollView>
+    <View style={styles.frame}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        <PageHead meta={meta ?? { title }} />
+        <SiteHeader right={headerRight} back={focus} />
+        <View role="main" style={[styles.column, wide && styles.wideColumn]}>
+          {title ? (
+            <Text role="heading" aria-level={1} style={styles.title}>
+              {title}
+            </Text>
+          ) : null}
+          {children}
+        </View>
+        {focus ? null : <SiteFooter />}
+      </ScrollView>
+      {/* Outside the scroller, so it never covers focused content or the footer. */}
+      {focus ? null : <TabBar active={tab} />}
+    </View>
   );
 }
 
@@ -141,16 +251,13 @@ export const textStyles = StyleSheet.create({
   link: { ...Typography.body, color: Colors.primary, textDecorationLine: 'underline' },
 });
 
+const TAB_BAR_HEIGHT = 64;
+
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: Colors.background },
+  frame: { flex: 1, backgroundColor: Colors.background },
+  scroll: { flex: 1, backgroundColor: Colors.background, ...(paperBackground as object) },
   content: { flexGrow: 1, alignItems: 'center' },
-  header: {
-    width: '100%',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.divider,
-    backgroundColor: Colors.background,
-  },
+  header: { width: '100%', alignItems: 'center', paddingTop: Spacing.md },
   bar: {
     width: '100%',
     maxWidth: 720,
@@ -161,42 +268,91 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     columnGap: Spacing.lg,
   },
-  wideBar: { maxWidth: 1040 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   wordmark: {
-    ...Typography.title3,
-    fontWeight: '800',
-    color: Colors.textPrimary,
     textDecorationLine: 'none',
-  },
-  nav: { flexDirection: 'row', columnGap: Spacing.lg },
-  navLink: {
-    ...Typography.callout,
-    color: Colors.textPrimary,
     minHeight: 44,
-    paddingVertical: 10,
-    textDecorationLine: 'none',
+    justifyContent: 'center',
+    paddingVertical: 6,
   },
+  back: {
+    width: 44,
+    height: 44,
+    borderRadius: Radius.md,
+    borderWidth: Sticker.borderThin,
+    borderColor: Colors.ink,
+    backgroundColor: Colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    display: 'flex',
+  },
+  backFocused: {
+    outlineColor: Colors.primary,
+    outlineWidth: 3,
+    outlineStyle: 'solid',
+    outlineOffset: 3,
+  },
+  leave: {
+    width: '100%',
+    maxWidth: 720 - 2 * Spacing.lg,
+    marginTop: Spacing.md,
+    padding: Spacing.lg,
+    gap: Spacing.md,
+    borderRadius: Radius.lg,
+    borderWidth: Sticker.border,
+    borderColor: Colors.ink,
+    backgroundColor: Colors.stickerPeach,
+    boxShadow: Sticker.shadowSmall,
+  },
+  leaveText: { ...Typography.body, color: Colors.textPrimary },
+  leaveRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
   column: {
     flexGrow: 1,
     width: '100%',
     maxWidth: 720,
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.xl,
+    paddingTop: Spacing.lg,
     paddingBottom: Spacing.xxxl,
     gap: Spacing.lg,
   },
   wideColumn: { maxWidth: 1040 },
-  title: { ...Typography.title1, color: Colors.textPrimary },
+  title: { ...Typography.title1, fontSize: 30, lineHeight: 36, color: Colors.textPrimary },
   footer: {
     width: '100%',
     alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: Colors.divider,
-    paddingVertical: Spacing.xl,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.xl,
   },
-  footerBar: { flexDirection: 'column', alignItems: 'flex-start', rowGap: Spacing.sm },
-  footerText: { ...Typography.subheadline, color: Colors.textSecondary },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  footerLinks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.xl },
-  footerLink: { ...Typography.subheadline, minHeight: 44, paddingVertical: 10 },
+  footerBar: { flexDirection: 'column', alignItems: 'flex-start', rowGap: Spacing.xs },
+  footerText: { ...Typography.footnote, color: Colors.textSecondary },
+  footerLinks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.lg },
+  footerLink: { ...Typography.footnote, minHeight: 44, paddingVertical: 12 },
+  tabBar: {
+    width: '100%',
+    alignItems: 'center',
+    backgroundColor: Colors.background,
+    borderTopWidth: Sticker.borderThin,
+    borderTopColor: Colors.ink,
+  },
+  tabRow: {
+    width: '100%',
+    maxWidth: 720,
+    minHeight: TAB_BAR_HEIGHT,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+  },
+  tab: {
+    ...Typography.callout,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+    minWidth: 88,
+    minHeight: 44,
+    paddingVertical: 10,
+    textAlign: 'center',
+    textDecorationLine: 'none',
+    borderBottomWidth: 4,
+    borderBottomColor: 'transparent',
+  },
+  tabCurrent: { fontWeight: '800', color: Colors.textPrimary, borderBottomColor: Colors.primary },
 });

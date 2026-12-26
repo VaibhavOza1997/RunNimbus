@@ -1,4 +1,4 @@
-// Completion page (task 8.5). Reached with a full page load so the host counts it; its URL never
+// Completion page (task 8.5), with sticker cards (openspec/changes/sticker-notebook). Reached with a full page load so the host counts it; its URL never
 // carries student data. Links leaving it are plain <a href> full page loads.
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -11,7 +11,8 @@ import Cloudy from '@/ui/Cloudy';
 import PlainLink from '@/ui/PlainLink';
 import { SHARE_TEXT, SESSIONS_ANCHOR } from '@/ui/paths';
 import Screen, { textStyles } from '@/ui/Screen';
-import { Colors, Radius, Spacing } from '@/ui/theme';
+import { StickerCard, stickerHeading } from '@/ui/StickerCard';
+import { Colors, Radius, Spacing, Sticker, Typography } from '@/ui/theme';
 import { useProgress, type ProgressStore } from '@/ui/useProgress';
 
 export default function DoneTrack1({ store }: { store?: ProgressStore }) {
@@ -35,7 +36,11 @@ export default function DoneTrack1({ store }: { store?: ProgressStore }) {
   return (
     <Screen
       title="Track 1 complete"
-      meta={{ title: 'Track 1 complete', description: 'You finished Track 1 of RunNimbus: terminal to first container.' }}
+      tab="station"
+      meta={{
+        title: 'Track 1 complete',
+        description: 'You finished Track 1 of RunNimbus: terminal to first container.',
+      }}
     >
       <View style={styles.row}>
         <Cloudy mood="celebrating" size={110} />
@@ -47,27 +52,25 @@ export default function DoneTrack1({ store }: { store?: ProgressStore }) {
       </View>
 
       {complete ? (
-        <View style={styles.card}>
-          <Text role="heading" aria-level={2} style={textStyles.heading}>
+        <StickerCard>
+          <Text role="heading" aria-level={2} style={stickerHeading}>
             Real-run badge
           </Text>
           <Text style={textStyles.body}>
             Did you also run your container on your own computer? Mark it here. This badge is your
             own note, not a certificate, and your track is complete either way.
           </Text>
-          {progress?.realRunBadge ? (
-            <Text style={textStyles.body}>🏅 Real-run badge earned</Text>
-          ) : null}
+          {progress?.realRunBadge ? <Text style={styles.badge}>Real-run badge earned</Text> : null}
           <Button
             label={progress?.realRunBadge ? 'Remove the real-run badge' : 'I did the real run'}
             variant={progress?.realRunBadge ? 'secondary' : 'primary'}
             onPress={() => progress && save(setRealRunBadge(progress, !progress.realRunBadge))}
           />
-        </View>
+        </StickerCard>
       ) : null}
 
-      <View style={styles.card}>
-        <Text role="heading" aria-level={2} style={textStyles.heading}>
+      <StickerCard>
+        <Text role="heading" aria-level={2} style={stickerHeading}>
           Tell a friend
         </Text>
         <Text style={textStyles.muted}>
@@ -77,7 +80,7 @@ export default function DoneTrack1({ store }: { store?: ProgressStore }) {
         <Text aria-live="polite" style={textStyles.muted}>
           {shareMessage}
         </Text>
-      </View>
+      </StickerCard>
       <PlainLink href={SESSIONS_ANCHOR}>See all sessions</PlainLink>
     </Screen>
   );
@@ -86,10 +89,18 @@ export default function DoneTrack1({ store }: { store?: ProgressStore }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   flex: { flex: 1 },
-  card: {
-    gap: Spacing.md,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.surface,
-  },
+  // The badge itself: a flat yellow label, slightly tilted, with no shadow so it never reads as a button.
+  badge: {
+    ...Typography.headline,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    alignSelf: 'flex-start',
+    backgroundColor: Colors.sticker,
+    borderWidth: Sticker.borderThin,
+    borderColor: Colors.ink,
+    borderRadius: Radius.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    transform: [{ rotate: '-2deg' }],
+  } as never,
 });

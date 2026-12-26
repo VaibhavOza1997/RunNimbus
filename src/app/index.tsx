@@ -1,23 +1,24 @@
-// Home page (openspec/changes/production-ready-site, D26): explains what RunNimbus is and who it is
-// for, shows one real practice-AI suggestion to check, then lists the Track 1 sessions.
-// Returning learners see "Continue" first. Nothing here mentions time away, streaks or missed days,
-// and every claim on it is checkable in the repo (spec "Honest claims only").
+// Home: the app's Station tab (openspec/changes/sticker-notebook). RunNimbus is an app first, so there is
+// no landing pitch here. A first visit (and the static HTML, before progress loads) shows the welcome:
+// Cloudy, one line on what you will do and "Start session 1". Once a session is finished the page is the
+// station: the Track 1 map, the next session and the Field Guide stickers. Both end with the plain
+// session list, the accessible path through the track (the map is hidden from screen readers) and the
+// target of every "See all sessions" link. Nothing here mentions time away, streaks or missed days.
 import { type Href } from 'expo-router';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { SessionId } from '@/core/content/types';
-import { isWritten, sessionTitle, track } from '@/content/catalog';
+import { isWritten, MISTAKES, sessionNumber, sessionTitle, track } from '@/content/catalog';
 import AppLink from '@/ui/AppLink';
 import Cloudy from '@/ui/Cloudy';
 import LinkButton from '@/ui/LinkButton';
-import { SESSIONS_ID, sessionPath } from '@/ui/paths';
+import { scrollToHashTarget } from '@/platform/navigation';
+import { DONE_PATH, SESSIONS_ID, sessionPath } from '@/ui/paths';
 import Screen, { textStyles, type PageMeta } from '@/ui/Screen';
-import { PART_NAMES } from '@/ui/SessionPlayer';
-import SpotTheRisk from '@/ui/SpotTheRisk';
 import { starLabel, starText } from '@/ui/stars';
 import StationMap, { stationStops } from '@/ui/StationMap';
-import { Colors, Radius, Spacing, Typography } from '@/ui/theme';
+import { Colors, Fonts, Radius, Spacing, Sticker, Typography } from '@/ui/theme';
 import { useProgress, type ProgressStore } from '@/ui/useProgress';
 
 export const CORRUPT_MESSAGE =
@@ -30,42 +31,9 @@ export const HOME_META: PageMeta = {
   share: { path: '/' },
 };
 
-export const HEADLINE = 'Learn the terminal. Then check the AI.';
-
-export const STEPS: { name: string; text: string }[] = [
-  { name: PART_NAMES.teach, text: 'One idea in plain words, with the commands that go with it.' },
-  {
-    name: PART_NAMES.practice,
-    text: 'Type the commands in a practice terminal on the page. Nothing you type runs on your computer.',
-  },
-  {
-    name: PART_NAMES.consequence,
-    text: 'A short story of what happens when someone runs a command without knowing this.',
-  },
-  {
-    name: PART_NAMES.challenge,
-    text: 'The practice AI suggests a command. Decide if it is safe, name the risk and fix it. Cloudy explains each answer.',
-  },
-];
-
-export const FAQ: { q: string; a: string }[] = [
-  {
-    q: 'Who is it for?',
-    a: 'Anyone 13 or older who knows the basics of one programming language and has used the terminal little or not at all.',
-  },
-  {
-    q: 'Do I need to install anything?',
-    a: 'No. The sessions run in your browser, on a phone or a computer. The last session, still being written, adds an optional run on your own computer.',
-  },
-  {
-    q: 'Is it really free?',
-    a: 'Yes. There are no ads, no paid version and no account. Your progress is saved in this browser on this device, so clearing your browser data removes it. You can copy a progress code in Settings to move it.',
-  },
-  {
-    q: 'What comes after Track 1?',
-    a: 'Track 1 ends with your first container: a way to package a program so it runs the same on any computer. Later tracks are planned to go on to Kubernetes, a tool for running many containers together.',
-  },
-];
+export const HEADLINE = "Learn the terminal by catching a practice AI's mistakes.";
+export const CLOUDY_HELLO =
+  "Hi, I'm Cloudy. A practice AI will hand you terminal commands with mistakes in them. Let's catch them together.";
 
 export function nextSession(
   order: readonly SessionId[],
@@ -84,151 +52,210 @@ export function statusLine(ready: number, total: number): string {
     : `${ready} of ${total} sessions are ready. The rest are still being written.`;
 }
 
-function Heading({ children, nativeID }: { children: string; nativeID?: string }) {
+/** Sum of the best stars of every finished session. */
+export function totalStars(stars: Partial<Record<string, number>>): number {
+  return Object.values(stars).reduce<number>((sum, n) => sum + (n ?? 0), 0);
+}
+
+export interface GuideSticker {
+  id: string;
+  title: string;
+  caught: boolean;
+}
+
+/** One sticker per mistake in the course, in course order, marked caught or not. */
+export function guideStickers(caught: readonly string[]): GuideSticker[] {
+  return Object.entries(MISTAKES)
+    .map(([id, m], index) => ({ id, title: m.title, n: sessionNumber(m.sessionId), index }))
+    .sort((a, b) => a.n - b.n || a.index - b.index)
+    .map(({ id, title }) => ({ id, title, caught: caught.includes(id) }));
+}
+
+function StarPill({ stars }: { stars: number }) {
+  const label = `${stars} ${stars === 1 ? 'star' : 'stars'}`;
   return (
-    <Text role="heading" aria-level={2} style={styles.h2} nativeID={nativeID}>
-      {children}
-    </Text>
+    <View style={styles.starPill} role="img" aria-label={label} testID="star-count">
+      <Text style={styles.starPillText} aria-hidden>{`★ ${stars}`}</Text>
+    </View>
   );
 }
 
-export default function Home({ store }: { store?: ProgressStore }) {
-  const { progress, corrupted } = useProgress(store);
-  const order = track.sessionOrder;
-  const completed = progress?.completed ?? [];
-  const next = progress ? nextSession(order, completed) : undefined;
-  const allDone = progress !== null && order.every(id => completed.includes(id));
-  const returning = completed.length > 0;
-  const ready = readyCount(order);
-  const first = order[0];
-  const written = order.filter(id => isWritten(id));
-  const planned = order.filter(id => !isWritten(id));
-
+function CorruptNotice() {
   return (
-    <Screen meta={HOME_META} wide>
-      {returning ? (
-        <View style={styles.continueBar} testID="continue-bar">
-          <Cloudy mood={allDone ? 'celebrating' : 'happy'} size={56} />
-          <View style={styles.flex}>
-            <Text style={textStyles.body}>
-              {allDone
-                ? 'You finished Track 1. Every session stays open if you want to go over one again.'
-                : next
-                  ? `Welcome back. Next up: ${sessionTitle(next)}.`
-                  : 'Welcome back. You have finished every session written so far. More are on the way.'}
-            </Text>
-          </View>
-          {next && !allDone ? (
-            <LinkButton href={sessionPath(next) as Href}>Continue</LinkButton>
-          ) : null}
-        </View>
-      ) : null}
-      {corrupted ? (
-        <View role="alert" style={styles.notice}>
-          <Text style={textStyles.body}>{CORRUPT_MESSAGE}</Text>
-          <AppLink href="/settings">Open Settings</AppLink>
-        </View>
-      ) : null}
+    <View role="alert" style={styles.notice}>
+      <Text style={textStyles.body}>{CORRUPT_MESSAGE}</Text>
+      <AppLink href="/settings">Open Settings</AppLink>
+    </View>
+  );
+}
 
-      <View style={styles.hero}>
-        <View style={styles.heroText}>
-          <Text style={styles.category}>Terminal basics for students who already code</Text>
-          <Text role="heading" aria-level={1} style={styles.display}>
-            {HEADLINE}
-          </Text>
-          <Text style={styles.lede}>
-            An AI assistant hands you an answer. RunNimbus teaches you to catch it when it is wrong.
-            Learn one idea about the terminal, the window where you type commands, try it in a
-            practice terminal, then find and fix a mistake we planted in a scripted AI suggestion.
-          </Text>
-          <LinkButton
-            href={sessionPath(first) as Href}
-            variant={returning ? 'secondary' : 'primary'}
-          >
-            {returning ? 'Start from session 1' : 'Start session 1'}
+function Welcome() {
+  return (
+    <View style={styles.welcome} testID="welcome">
+      <View style={styles.welcomeArt}>
+        <View style={styles.cloudySticker}>
+          <Cloudy mood="idle" size={130} backdrop={false} />
+        </View>
+        <View style={styles.bubble}>
+          <Text style={styles.bubbleText}>{CLOUDY_HELLO}</Text>
+        </View>
+      </View>
+      <View style={styles.welcomeText}>
+        <Text role="heading" aria-level={1} style={styles.display}>
+          {HEADLINE}
+        </Text>
+        <View style={styles.actions}>
+          <LinkButton href={sessionPath(track.sessionOrder[0]) as Href} block>
+            Start session 1
           </LinkButton>
-          <Text style={textStyles.muted}>
-            Free. No sign-up. Your progress stays in this browser.
+          <AppLink href="/settings" style={styles.codeLink}>
+            I have a progress code
+          </AppLink>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function NextUp({ next, allDone }: { next?: SessionId; allDone: boolean }) {
+  return (
+    <View style={styles.card} testID="next-up">
+      {allDone ? (
+        <>
+          <Text style={styles.kicker}>Track 1</Text>
+          <Text role="heading" aria-level={2} style={styles.cardTitle}>
+            You finished Track 1
           </Text>
-          <View style={styles.guide}>
-            <Cloudy mood="idle" size={64} />
-            <Text style={[textStyles.muted, styles.flex]}>
-              This is Cloudy, your guide. The mistakes always come from the practice AI, and Cloudy
-              explains each one.
-            </Text>
-          </View>
-        </View>
-        <View style={styles.heroDemo}>
-          <SpotTheRisk />
-        </View>
-      </View>
+          <Text style={textStyles.body}>
+            Every session stays open if you want to go over one again.
+          </Text>
+          <LinkButton href={DONE_PATH as Href} block>
+            See your Track 1 finish
+          </LinkButton>
+        </>
+      ) : next ? (
+        <>
+          <Text style={styles.kicker}>{`Next up · session ${sessionNumber(next)}`}</Text>
+          <Text role="heading" aria-level={2} style={styles.cardTitle}>
+            {sessionTitle(next)}
+          </Text>
+          <LinkButton href={sessionPath(next) as Href} block>
+            Continue
+          </LinkButton>
+        </>
+      ) : (
+        <>
+          <Text style={styles.kicker}>Next up</Text>
+          <Text role="heading" aria-level={2} style={styles.cardTitle}>
+            All caught up
+          </Text>
+          <Text style={textStyles.body}>
+            You have finished every session written so far. More are on the way.
+          </Text>
+        </>
+      )}
+    </View>
+  );
+}
 
-      <View style={[styles.section, styles.reading]}>
-        <Heading>Why not just ask an AI?</Heading>
-        <Text style={textStyles.body}>
-          AI assistants often sound just as sure when they are wrong, and it is up to you to notice.
-          Keep using them. RunNimbus gives you practice at exactly that moment.
-        </Text>
-        <Text style={textStyles.body}>
-          The practice AI is not a real AI. We wrote its suggestions and put the mistakes in on
-          purpose: a delete command where one extra space deletes far more than you meant, a script
-          anyone can change, a secret left in the list of commands your terminal remembers. You
-          learn the idea first, then look for the problem, and Cloudy explains what was risky and
-          how to fix it.
-        </Text>
-        <Text style={textStyles.body}>
-          Practice AI suggestions have no copy button, so you cannot paste one by accident. Only the
-          fixed commands do, and each one passes an automatic check for known risky patterns, such
-          as using sudo or writing a secret into the command.
-        </Text>
-      </View>
+const STICKER_COLOURS = [Colors.primarySoft, Colors.stickerPeach];
+const STICKER_TILTS = [-2, 1.5, -1, 2];
 
-      <View style={styles.section}>
-        <Heading>How a session works</Heading>
-        <View role="list" style={styles.steps}>
-          {STEPS.map((step, index) => (
-            <View key={step.name} role="listitem" style={styles.step}>
-              <Text style={styles.stepNumber} aria-hidden>
-                {index + 1}
-              </Text>
-              <View style={styles.flex}>
-                <Text style={styles.stepName}>{step.name}</Text>
-                <Text style={textStyles.body}>{step.text}</Text>
-              </View>
+function GuideStrip({ caught }: { caught: readonly string[] }) {
+  const stickers = guideStickers(caught);
+  const count = stickers.filter(s => s.caught).length;
+  return (
+    <View style={styles.strip}>
+      <View style={styles.stripHead}>
+        <Text role="heading" aria-level={2} style={styles.stripTitle}>
+          Field Guide stickers
+        </Text>
+        <AppLink
+          href="/field-guide"
+          style={styles.stripLink}
+          label={`Field Guide: ${count} of ${stickers.length} mistakes caught`}
+        >
+          {`${count} of ${stickers.length}`}
+        </AppLink>
+      </View>
+      <View role="list" style={styles.stickers} testID="guide-stickers">
+        {stickers.map((s, i) =>
+          s.caught ? (
+            <View
+              key={s.id}
+              role="listitem"
+              testID={`guide-sticker-${s.id}`}
+              style={[
+                styles.guideSticker,
+                styles.guideCaught,
+                {
+                  backgroundColor: STICKER_COLOURS[i % STICKER_COLOURS.length],
+                  transform: [{ rotate: `${STICKER_TILTS[i % STICKER_TILTS.length]}deg` }],
+                },
+              ]}
+            >
+              <Text style={styles.guideTitle}>{s.title}</Text>
             </View>
-          ))}
-        </View>
+          ) : (
+            <View
+              key={s.id}
+              role="listitem"
+              aria-label="Not caught yet"
+              testID={`guide-sticker-${s.id}`}
+              style={[styles.guideSticker, styles.guideLocked]}
+            >
+              <Text style={styles.guideQuestion} aria-hidden>
+                ?
+              </Text>
+            </View>
+          )
+        )}
       </View>
+    </View>
+  );
+}
 
-      <View style={styles.section}>
-        <Heading nativeID={SESSIONS_ID}>Track 1: from the terminal to your first container</Heading>
-        <Text style={textStyles.muted} testID="status-line">
-          {statusLine(ready, order.length)}
-          {returning ? ` You have finished ${completed.length} of ${ready}.` : ''}
-        </Text>
-        <StationMap stops={stationStops(order, completed, progress?.stars ?? {}, next)} />
-        <View role="list" style={styles.list}>
-          {written.map(id => {
-            const done = completed.includes(id);
-            const stars = progress?.stars[id];
-            const isNext = id === next;
-            return (
-              <View
-                key={id}
-                role="listitem"
-                testID={isNext ? 'next-session' : undefined}
-                style={[styles.item, isNext && styles.next]}
-              >
-                <AppLink
-                  href={sessionPath(id) as Href}
-                >{`${order.indexOf(id) + 1}. ${sessionTitle(id)}`}</AppLink>
+function SessionList({
+  completed,
+  stars,
+  next,
+  returning,
+}: {
+  completed: readonly SessionId[];
+  stars: Partial<Record<SessionId, 1 | 2 | 3>>;
+  next?: SessionId;
+  returning: boolean;
+}) {
+  const order = track.sessionOrder;
+  const written = order.filter(id => isWritten(id));
+  return (
+    <View style={styles.sessions}>
+      <Text role="heading" aria-level={2} style={styles.stripTitle} nativeID={SESSIONS_ID}>
+        Track 1 sessions
+      </Text>
+      <View role="list" style={styles.rows}>
+        {written.map(id => {
+          const done = completed.includes(id);
+          const earned = stars[id];
+          const isNext = id === next;
+          return (
+            <View
+              key={id}
+              role="listitem"
+              testID={isNext ? 'next-session' : `session-row-${id}`}
+              style={[styles.row, isNext && styles.rowNext]}
+            >
+              <View style={styles.rowText}>
+                <AppLink href={sessionPath(id) as Href} style={styles.rowLink}>
+                  {`${sessionNumber(id)}. ${sessionTitle(id)}`}
+                </AppLink>
                 <Text
-                  style={[textStyles.muted, done && styles.done]}
-                  role={done && stars ? 'img' : undefined}
-                  aria-label={done && stars ? `Finished, ${starLabel(stars)}` : undefined}
+                  style={[styles.rowStatus, done && styles.rowDone]}
+                  role={done && earned ? 'img' : undefined}
+                  aria-label={done && earned ? `Finished, ${starLabel(earned)}` : undefined}
                 >
                   {done
-                    ? `✓ Finished${stars ? ` ${starText(stars)}` : ''}`
+                    ? `✓ Finished${earned ? ` ${starText(earned)}` : ''}`
                     : isNext
                       ? returning
                         ? 'Next up'
@@ -236,100 +263,212 @@ export default function Home({ store }: { store?: ProgressStore }) {
                       : 'Not started'}
                 </Text>
               </View>
-            );
-          })}
-        </View>
-        {planned.length ? (
-          <Text style={[textStyles.muted, styles.list]} testID="coming-next">
-            {`Coming next, sessions ${order.indexOf(planned[0]) + 1} to ${order.length}: ${planned
-              .map(id => sessionTitle(id))
-              .join(', ')}.`}
-          </Text>
-        ) : null}
+            </View>
+          );
+        })}
       </View>
+      <Text style={textStyles.muted} testID="status-line">
+        {statusLine(written.length, order.length)}
+        {returning ? ` You have finished ${completed.length} of ${written.length}.` : ''}
+      </Text>
+    </View>
+  );
+}
 
-      <View style={[styles.section, styles.reading]}>
-        <Heading>Questions</Heading>
-        {FAQ.map(item => (
-          <View key={item.q} style={styles.faq}>
-            <Text role="heading" aria-level={3} style={styles.h3}>
-              {item.q}
+export default function Home({ store }: { store?: ProgressStore }) {
+  const { progress, corrupted } = useProgress(store);
+  // "See all sessions" links land on /#sessions before the station replaces the welcome above it.
+  useEffect(() => {
+    if (progress) scrollToHashTarget(SESSIONS_ID);
+  }, [progress]);
+  const order = track.sessionOrder;
+  const completed = progress?.completed ?? [];
+  const stars = progress?.stars ?? {};
+  // Before progress loads (static HTML, first paint) next is undefined and the welcome shows.
+  const next = progress ? nextSession(order, completed) : undefined;
+  const allDone = progress !== null && order.every(id => completed.includes(id));
+  const returning = completed.length > 0;
+
+  return (
+    <Screen
+      meta={HOME_META}
+      tab="station"
+      headerRight={returning ? <StarPill stars={totalStars(stars)} /> : undefined}
+    >
+      {corrupted ? <CorruptNotice /> : null}
+      {returning ? (
+        <>
+          <View style={styles.district}>
+            <Text style={styles.kicker}>Track 1</Text>
+            <Text role="heading" aria-level={1} style={styles.districtTitle}>
+              Terminal Deck
             </Text>
-            <Text style={textStyles.body}>{item.a}</Text>
           </View>
-        ))}
-      </View>
+          <StationMap stops={stationStops(order, completed, stars, next)} />
+          <NextUp next={next} allDone={allDone} />
+          <GuideStrip caught={progress?.caught ?? []} />
+        </>
+      ) : (
+        <Welcome />
+      )}
+      <SessionList
+        completed={completed}
+        stars={stars}
+        next={progress ? next : order[0]}
+        returning={returning}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  continueBar: {
+  starPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.sticker,
+    borderWidth: Sticker.borderThin,
+    borderColor: Colors.ink,
+    borderRadius: Radius.md,
+    boxShadow: `2px 2px 0 ${Colors.ink}`,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  starPillText: { ...Typography.subheadline, fontWeight: '800', color: Colors.textPrimary },
+  notice: {
+    padding: Spacing.lg,
+    borderRadius: Radius.lg,
+    borderWidth: Sticker.borderThin,
+    borderColor: Colors.ink,
+    borderLeftWidth: 8,
+    borderLeftColor: Colors.warning,
+    backgroundColor: Colors.surface,
+    boxShadow: Sticker.shadowSmall,
+    gap: Spacing.sm,
+  },
+  // Welcome: stacked on phones, side by side on wider screens.
+  welcome: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: Spacing.md,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.primarySoft,
+    justifyContent: 'center',
+    columnGap: Spacing.xxl,
+    rowGap: Spacing.xxl,
+    paddingTop: Spacing.xl,
+    paddingBottom: Spacing.lg,
   },
-  notice: {
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    borderLeftWidth: 6,
-    borderLeftColor: Colors.warning,
+  welcomeArt: { flexGrow: 1, flexBasis: 280, maxWidth: 320, alignItems: 'center', gap: 18 },
+  cloudySticker: {
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    backgroundColor: Colors.sticker,
+    borderWidth: Sticker.border,
+    borderColor: Colors.ink,
+    boxShadow: `6px 6px 0 ${Colors.ink}`,
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '-5deg' }],
+  },
+  bubble: {
     backgroundColor: Colors.surface,
-    gap: Spacing.sm,
+    borderWidth: 2.5,
+    borderColor: Colors.ink,
+    borderRadius: 16,
+    boxShadow: Sticker.shadowSmall,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    maxWidth: 300,
   },
-  hero: {
+  bubbleText: {
+    ...Typography.callout,
+    lineHeight: 23,
+    textAlign: 'center',
+    color: Colors.textPrimary,
+  },
+  welcomeText: { flexGrow: 1, flexBasis: 300, maxWidth: 400, gap: Spacing.xxl },
+  display: {
+    ...Typography.display,
+    fontSize: 34,
+    lineHeight: 38,
+    color: Colors.textPrimary,
+  },
+  actions: { gap: Spacing.md },
+  codeLink: {
+    ...Typography.subheadline,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+    textAlign: 'center',
+    alignSelf: 'center',
+  },
+  // Station
+  district: { gap: 2 },
+  districtTitle: { ...Typography.title2, fontWeight: '800', color: Colors.textPrimary },
+  kicker: { ...Typography.footnote, fontWeight: '700', color: Colors.textSecondary },
+  card: {
+    backgroundColor: Colors.surface,
+    borderWidth: Sticker.border,
+    borderColor: Colors.ink,
+    borderRadius: 18,
+    boxShadow: Sticker.shadowLarge,
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  cardTitle: { ...Typography.title1, fontSize: 26, lineHeight: 30, color: Colors.textPrimary },
+  strip: { gap: Spacing.sm, paddingTop: Spacing.sm },
+  stripHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  stripTitle: { ...Typography.headline, fontWeight: '800', color: Colors.textPrimary },
+  stripLink: { ...Typography.footnote, fontWeight: '700', color: Colors.textPrimary },
+  stickers: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  guideSticker: {
+    flexGrow: 1,
+    flexBasis: 140,
+    minHeight: 60,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+  },
+  guideCaught: { borderWidth: 2.5, borderColor: Colors.ink },
+  guideLocked: {
+    borderWidth: Sticker.borderThin,
+    borderStyle: 'dashed',
+    borderColor: Colors.textSecondary,
+  },
+  guideTitle: {
+    fontFamily: Fonts.mono,
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: '700',
+    textAlign: 'center',
+    color: Colors.textPrimary,
+  },
+  guideQuestion: { fontSize: 22, lineHeight: 26, fontWeight: '700', color: Colors.textSecondary },
+  // Session list
+  sessions: { gap: Spacing.sm, paddingTop: Spacing.xl },
+  rows: { gap: 10 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    backgroundColor: Colors.surface,
+    borderWidth: Sticker.borderThin,
+    borderColor: Colors.ink,
+    borderRadius: Radius.lg,
+    boxShadow: Sticker.shadowSmall,
+  },
+  rowNext: { borderWidth: Sticker.border, backgroundColor: Colors.primarySoft },
+  rowText: {
+    flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'flex-start',
-    columnGap: Spacing.xxxl,
-    rowGap: Spacing.xl,
-    paddingTop: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: Spacing.md,
   },
-  heroText: { flexGrow: 1, flexShrink: 1, flexBasis: 360, gap: Spacing.lg, maxWidth: 520 },
-  heroDemo: { flexGrow: 1, flexShrink: 1, flexBasis: 360, maxWidth: 480 },
-  category: { ...Typography.callout, color: Colors.textSecondary, fontWeight: '600' },
-  display: { ...Typography.display, color: Colors.textPrimary },
-  lede: { ...Typography.title3, fontWeight: '400', lineHeight: 28, color: Colors.textPrimary },
-  guide: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  section: { gap: Spacing.lg, paddingTop: Spacing.section - Spacing.lg },
-  reading: { maxWidth: 680 },
-  h2: { ...Typography.title1, color: Colors.textPrimary },
-  h3: { ...Typography.title3, color: Colors.textPrimary },
-  steps: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.lg },
-  step: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 220,
-    flexDirection: 'row',
-    gap: Spacing.md,
-    alignItems: 'flex-start',
-  },
-  stepNumber: {
-    ...Typography.headline,
-    width: 36,
-    height: 36,
-    lineHeight: 36,
-    borderRadius: 18,
-    textAlign: 'center',
-    color: Colors.primary,
-    backgroundColor: Colors.primarySoft,
-  },
-  stepName: { ...Typography.headline, color: Colors.textPrimary, marginBottom: Spacing.xs },
-  list: { gap: Spacing.sm, maxWidth: 680 },
-  item: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.divider,
-  },
-  next: { borderWidth: 2, borderColor: Colors.primary },
-  done: { color: Colors.success },
-  faq: { gap: Spacing.xs },
+  rowLink: { ...Typography.headline, fontWeight: '700', color: Colors.textPrimary },
+  rowStatus: { ...Typography.footnote, fontWeight: '600', color: Colors.textSecondary },
+  rowDone: { color: Colors.success },
 });

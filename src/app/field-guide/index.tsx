@@ -1,26 +1,31 @@
-// The Mistake Field Guide (docs/plans/game-and-scale.md, section 3): every mistake the practice AI makes
-// in the course, in course order. Caught cards open up and double as revision; the rest stay locked.
+// The Mistake Field Guide (docs/plans/game-and-scale.md, section 3), drawn as a sticker album
+// (openspec/changes/sticker-notebook): every mistake the practice AI makes in the course, in course
+// order. Caught ones are stickers you select to read as revision; the rest are empty slots.
 // This is the one page outside the session routes allowed to import the small mistake library
 // (eslint.config.js, fieldGuideBoundary); lesson text and the registry stay out of it.
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { SessionId } from '@/core/content/types';
 import { isWritten, MISTAKES, sessionNumber, sessionTitle } from '@/content/catalog';
 import { mistakes } from '@/content/mistakes';
-import FieldGuideCard, { GridFillers, type FieldGuideEntry } from '@/ui/FieldGuideCard';
+import AppLink from '@/ui/AppLink';
+import {
+  FieldGuideDetail,
+  FieldGuideSlot,
+  FieldGuideSticker,
+  type FieldGuideEntry,
+} from '@/ui/FieldGuideCard';
+import { sessionPath } from '@/ui/paths';
 import Screen, { textStyles } from '@/ui/Screen';
-import { Spacing } from '@/ui/theme';
+import { Colors, Spacing, Typography } from '@/ui/theme';
 import { useProgress, type ProgressStore } from '@/ui/useProgress';
 
 export const FIELD_GUIDE_META = {
-  title: 'Mistake Field Guide',
+  title: 'Field Guide',
   description:
     'Every mistake the practice AI makes in RunNimbus, with why it is risky and the safer way. Catch one in a session to add it to your guide.',
 };
-
-export const INTRO =
-  'Each time you catch a mistake in a practice AI suggestion, it opens here with why it is risky and the safer way.';
 
 /** Every mistake in course order (session number, then library order), marked caught or not. */
 export function fieldGuideEntries(caught: readonly string[]): FieldGuideEntry[] {
@@ -50,31 +55,73 @@ export function fieldGuideEntries(caught: readonly string[]): FieldGuideEntry[] 
 }
 
 export function countLine(caught: number, total: number): string {
-  return `You have caught ${caught} of ${total} ${total === 1 ? 'mistake' : 'mistakes'}.`;
+  return `${caught} of ${total} ${total === 1 ? 'mistake' : 'mistakes'} caught`;
+}
+
+/** Shown instead of a detail card until the first catch: points at the first mistake's session. */
+function EmptyAlbum({ first }: { first?: FieldGuideEntry }) {
+  if (!first) return null;
+  const start = `Start session ${first.sessionNumber}: ${first.sessionTitle}`;
+  return (
+    <View style={styles.empty} testID="guide-empty">
+      <Text style={textStyles.body}>
+        {`No stickers yet. Catch the practice AI's first mistake in session ${first.sessionNumber} and it sticks here.`}
+      </Text>
+      {first.sessionWritten ? <AppLink href={sessionPath(first.sessionId)}>{start}</AppLink> : null}
+    </View>
+  );
 }
 
 export default function FieldGuide({ store }: { store?: ProgressStore }) {
   const { progress } = useProgress(store);
+  const [chosen, setChosen] = useState<string | null>(null);
   const entries = fieldGuideEntries(progress?.caught ?? []);
-  const caughtCount = entries.filter(entry => entry.caught).length;
+  const caught = entries.filter(entry => entry.caught);
+  const selected = caught.find(entry => entry.id === chosen) ?? caught[0];
 
   return (
-    <Screen title="Mistake Field Guide" meta={FIELD_GUIDE_META} wide>
-      <Text style={textStyles.body}>{INTRO}</Text>
+    <Screen title="Field Guide" meta={FIELD_GUIDE_META} tab="guide">
       <Text style={styles.count} testID="guide-count">
-        {countLine(caughtCount, entries.length)}
+        {countLine(caught.length, entries.length)}
       </Text>
-      <View style={styles.grid}>
-        {entries.map(entry => (
-          <FieldGuideCard key={entry.id} entry={entry} />
+      <View role="list" aria-label="Sticker album" style={styles.grid}>
+        {entries.map((entry, index) => (
+          <View key={entry.id} role="listitem" style={styles.item}>
+            {entry.caught ? (
+              <FieldGuideSticker
+                entry={entry}
+                peach={caught.indexOf(entry) % 2 === 1}
+                tilt={index % 2 === 0 ? -2 : 2}
+                selected={entry.id === selected?.id}
+                onSelect={() => setChosen(entry.id)}
+              />
+            ) : (
+              <FieldGuideSlot entry={entry} />
+            )}
+          </View>
         ))}
-        <GridFillers />
       </View>
+      {selected ? <FieldGuideDetail entry={selected} /> : <EmptyAlbum first={entries[0]} />}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  count: { ...textStyles.body, fontWeight: '700' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.lg },
+  count: { ...Typography.subheadline, color: Colors.textSecondary, marginTop: -Spacing.sm },
+  // Two columns on a phone, up to four on a wide screen (stickers keep a phone-like size).
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.md + 2,
+    paddingVertical: Spacing.xs,
+  },
+  item: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: '22%',
+    minWidth: 130,
+    maxWidth: '50%',
+    display: 'flex',
+  },
+  empty: { gap: Spacing.xs },
 });

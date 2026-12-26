@@ -10,23 +10,25 @@ import { createProgressStore } from '@/ui/useProgress';
 
 import DoneTrack1 from '@/app/done/track-1';
 import TrackMap, {
+  CLOUDY_HELLO,
   CORRUPT_MESSAGE,
-  FAQ,
+  guideStickers,
   HEADLINE,
   HOME_META,
   nextSession,
   readyCount,
   statusLine,
-  STEPS,
+  totalStars,
 } from '@/app/index';
-import { PART_NAMES } from '@/ui/SessionPlayer';
 import { pageTitle } from '@/ui/Screen';
-import { exampleChallenge } from '@/ui/SpotTheRisk';
 import Settings, { DEVICE_NOTICE, IMPORT_ERRORS } from '@/app/settings';
 
 jest.mock('expo-router', () => {
   const { Text } = require('react-native'); // eslint-disable-line @typescript-eslint/no-require-imports
-  return { Link: ({ children }: { children: React.ReactNode }) => <Text>{children}</Text> };
+  return {
+    Link: ({ children }: { children: React.ReactNode }) => <Text>{children}</Text>,
+    usePathname: () => '/',
+  };
 });
 
 const order = registry.track.sessionOrder;
@@ -41,41 +43,54 @@ describe('track map', () => {
     await render(<TrackMap store={store} />);
     expect(screen.getByText(CORRUPT_MESSAGE)).toBeTruthy();
     expect(kv.get('runnimbus.progress.corrupt')).toBe('{broken');
+    expect(screen.getByTestId('welcome')).toBeTruthy();
   });
 
-  it('shows no corrupt message for a first visit, and nothing about time away', async () => {
+  it('welcomes a first visit with Cloudy, the headline and two ways in, and nothing about time away', async () => {
     const { store } = storeWith();
     await render(<TrackMap store={store} />);
     expect(screen.queryByText(CORRUPT_MESSAGE)).toBeNull();
     expect(screen.queryByText(/streak|missed|days|since/i)).toBeNull();
-    expect(screen.queryByTestId('continue-bar')).toBeNull();
+    expect(screen.queryByTestId('next-up')).toBeNull();
+    expect(screen.queryByTestId('star-count')).toBeNull();
     expect(screen.getByText(HEADLINE)).toBeTruthy();
+    expect(screen.getByText(CLOUDY_HELLO)).toBeTruthy();
     expect(screen.getByText('Start session 1')).toBeTruthy();
+    expect(screen.getByText('I have a progress code')).toBeTruthy();
+    expect(screen.getByTestId('next-session')).toHaveTextContent(/Start here/);
     expect(screen.getByTestId('status-line')).toHaveTextContent(
       statusLine(readyCount(order), order.length)
     );
   });
 
-  it('highlights the next unfinished written session with a neutral greeting', async () => {
+  it('shows the station to a returning learner: stars, next session and Field Guide stickers', async () => {
     expect(nextSession(order, [])).toBe('s01-terminal');
     expect(nextSession(order, [order[0], order[2]])).toBe('s02-files');
 
     const { store } = storeWith(
-      serialise({ ...emptyProgress(CONTENT_VERSION), completed: [order[0]] })
+      serialise({
+        ...emptyProgress(CONTENT_VERSION),
+        completed: [order[0], order[2]],
+        stars: { [order[0]]: 3, [order[2]]: 2 },
+        caught: ['m-chmod-777'],
+      })
     );
     await render(<TrackMap store={store} />);
+    expect(screen.queryByTestId('welcome')).toBeNull();
+    expect(screen.getByLabelText('5 stars')).toBeTruthy();
+    expect(screen.getByTestId('next-up')).toHaveTextContent(/Next up · session 2/);
+    expect(screen.getByTestId('next-up')).toHaveTextContent(/Files and folders/);
+    expect(screen.getByTestId('next-up')).toHaveTextContent(/Continue/);
     expect(screen.getByTestId('next-session')).toHaveTextContent(/2\. Files and folders/);
-    expect(screen.getByText('Welcome back. Next up: Files and folders.')).toBeTruthy();
-    expect(screen.getByTestId('continue-bar')).toHaveTextContent(/Continue/);
-    expect(screen.getByText('Start from session 1')).toBeTruthy();
+    expect(screen.getByTestId('next-session')).toHaveTextContent(/Next up/);
+    expect(screen.getByText('1 of 4')).toBeTruthy();
+    expect(screen.getByTestId('guide-sticker-m-chmod-777')).toHaveTextContent('chmod 777');
+    expect(screen.getByTestId('guide-sticker-m-rm-stray-space')).toHaveTextContent('?');
+    expect(screen.getByLabelText('Finished, 3 of 3 stars')).toBeTruthy();
   });
 });
 
 describe('home page content (spec site-presentation)', () => {
-  it('names the four session parts exactly as the session player does', () => {
-    expect(STEPS.map(step => step.name)).toEqual(Object.values(PART_NAMES));
-  });
-
   it('gives every unwritten session a working title', () => {
     for (const id of order) expect(sessionTitle(id)).not.toBe('Still being written');
   });
@@ -86,7 +101,20 @@ describe('home page content (spec site-presentation)', () => {
     expect(readyCount(order)).toBeLessThanOrEqual(order.length);
   });
 
-  it('makes no invented claims: no metrics, testimonials, prices, urgency or AI brand names', async () => {
+  it('adds up the best stars and lists Field Guide stickers in course order', () => {
+    expect(totalStars({})).toBe(0);
+    expect(totalStars({ a: 3, b: 2 })).toBe(5);
+    const stickers = guideStickers(['m-sudo-own-files']);
+    expect(stickers.map(s => s.id)).toEqual([
+      'm-rm-stray-space',
+      'm-chmod-777',
+      'm-sudo-own-files',
+      'm-secret-in-history',
+    ]);
+    expect(stickers.filter(s => s.caught).map(s => s.id)).toEqual(['m-sudo-own-files']);
+  });
+
+  it('has no landing-page pitch, and makes no invented claims', async () => {
     const { store } = storeWith();
     await render(<TrackMap store={store} />);
     const words: string[] = [];
@@ -99,42 +127,11 @@ describe('home page content (spec site-presentation)', () => {
     collect(screen.toJSON());
     const text = words.join(' ');
     expect(text).toMatch(/Learn the terminal/);
+    expect(text).not.toMatch(/Why not just ask an AI|How a session works|Coming next|Questions/);
     const banned =
       /\d+\s*%|\$\s*\d|students? (love|trust)|\d[\d,]*\+? (users|students|learners)|\brated\b|testimonial|limited time|hurry|only today|chatgpt|claude|gemini|copilot|openai|anthropic/i;
     expect(text).not.toMatch(banned);
-    expect(FAQ.map(item => item.a).join(' ')).not.toMatch(banned);
     expect(HOME_META.description).not.toMatch(banned);
-  });
-
-  it('shows a real flawed suggestion and reveals the answer only when asked', async () => {
-    const example = exampleChallenge();
-    expect(example?.faultyLine).toBe(2);
-    expect(example?.lines.join('\n')).toMatch(/chmod 777/);
-    const { store } = storeWith();
-    await render(<TrackMap store={store} />);
-    expect(screen.queryByTestId('spot-the-risk-answer')).toBeNull();
-    await fireEvent.press(screen.getByLabelText('Show the answer for this suggestion'));
-    expect(screen.getByTestId('spot-the-risk-answer')).toHaveTextContent(/Line 2 is the risk/);
-  });
-
-  it('lets the visitor tap a line, then tells them if it was the risky one', async () => {
-    const { store } = storeWith();
-    await render(<TrackMap store={store} />);
-    await fireEvent.press(screen.getByLabelText(/^Line 1:/));
-    expect(screen.getByTestId('spot-the-risk-answer')).toHaveTextContent(
-      /Not that one\. Line 2 is the risk/
-    );
-    await fireEvent.press(screen.getByLabelText(/^Line 2:/));
-    expect(screen.getByTestId('spot-the-risk-answer')).toHaveTextContent(/Yes, line 2 is the risk/);
-  });
-
-  it('lists written sessions, folds the rest into one line, and says "Start here" on a first visit', async () => {
-    const { store } = storeWith();
-    await render(<TrackMap store={store} />);
-    expect(screen.getByTestId('next-session')).toHaveTextContent(/Start here/);
-    expect(screen.getByTestId('coming-next')).toHaveTextContent(
-      /Coming next, sessions 5 to 13: .*Images and containers/
-    );
   });
 
   it('builds page titles with the site name', () => {
@@ -150,10 +147,17 @@ describe('track map, all written sessions finished', () => {
     );
     await render(<TrackMap store={store} />);
     expect(
-      screen.getByText(
-        'Welcome back. You have finished every session written so far. More are on the way.'
-      )
+      screen.getByText('You have finished every session written so far. More are on the way.')
     ).toBeTruthy();
+    expect(screen.queryByText('Continue')).toBeNull();
+  });
+
+  it('links to the completion page when the whole track is done', async () => {
+    const { store } = storeWith(
+      serialise({ ...emptyProgress(CONTENT_VERSION), completed: [...order] })
+    );
+    await render(<TrackMap store={store} />);
+    expect(screen.getByText('See your Track 1 finish')).toBeTruthy();
   });
 });
 
@@ -217,6 +221,6 @@ describe('completion page', () => {
     expect(screen.getByText(/not a certificate/)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('I did the real run'));
     expect(JSON.parse(kv.get(PROGRESS_KEY)!).realRunBadge).toBe(true);
-    expect(screen.getByText('🏅 Real-run badge earned')).toBeTruthy();
+    expect(screen.getByText('Real-run badge earned')).toBeTruthy();
   });
 });

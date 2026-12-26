@@ -3,7 +3,7 @@ import React from 'react';
 
 import type { SessionId } from '@/core/content/types';
 import { track } from '@/content/catalog';
-import StationMap, { columnsFor, stationStops, stopPoints } from '@/ui/StationMap';
+import StationMap, { columnsFor, shownCount, stationStops, stopPoints } from '@/ui/StationMap';
 import { starText } from '@/ui/stars';
 
 // Link passes its href to the one child, as expo-router's Link asChild does, so the test can read it.
@@ -81,6 +81,13 @@ describe('layout helpers', () => {
     });
   });
 
+  it('draws the written stops and fills the last row with planned ones', () => {
+    const stops = stationStops(order, [s1], {}, s2);
+    expect(shownCount(stops, 3)).toBe(6); // 4 written + 2 planned
+    expect(shownCount(stops, 5)).toBe(5); // 4 written + 1 planned
+    expect(shownCount(stops.slice(0, 4), 3)).toBe(4);
+  });
+
   it('writes stars as filled then empty', () => {
     expect(starText(2)).toBe('★★☆');
   });
@@ -95,18 +102,21 @@ describe('StationMap', () => {
     expect(screen.getByTestId('station-map', all).props.importantForAccessibility).toBe(
       'no-hide-descendants'
     );
-    expect(screen.queryByText('Terminal Deck', all)).toBeNull();
+    expect(screen.queryByTestId(`stop-${s1}`, all)).toBeNull();
   });
 
   it('links written stops without keyboard focus, and leaves planned stops as plain text', async () => {
     await render(<StationMap stops={stops} />);
     await layout(360);
-    expect(screen.getByText('Terminal Deck', all)).toBeTruthy();
     const next = screen.getByTestId(`stop-${s2}`, all);
     expect(next.props.href).toBe(`/track/1/session/${s2}`);
     expect(screen.getByTestId(`stop-${s1}`, all).props.href).toBe(`/track/1/session/${s1}`);
     expect(screen.getByTestId(`stop-${s5}`, all).props.href).toBeUndefined();
-    expect(screen.getAllByText('Being built', all)).toHaveLength(order.length - 4);
+    expect(screen.getAllByText('Being built', all)).toHaveLength(2);
+    expect(screen.queryByTestId(`stop-${order[6]}`, all)).toBeNull();
+    expect(screen.getByTestId('station-more', all)).toHaveTextContent(
+      `+${order.length - 6} more being built`
+    );
     expect(screen.getByText('★★★', all)).toBeTruthy();
     expect(screen.getAllByTestId('cloudy', all)).toHaveLength(1);
     expect(next).toContainElement(screen.getByTestId('cloudy', all));

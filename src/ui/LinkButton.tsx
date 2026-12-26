@@ -4,21 +4,28 @@ import { Link, type Href } from 'expo-router';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 
-import { Colors, Radius, Spacing, Typography } from '@/ui/theme';
+import { Colors, Radius, Spacing, Sticker, Typography } from '@/ui/theme';
 
 export default function LinkButton({
   href,
   children,
   variant = 'primary',
+  block = false,
 }: {
   href: Href;
   children: string;
   variant?: 'primary' | 'secondary';
+  /** Fill the width of its column. */
+  block?: boolean;
 }) {
   return (
     <Link
       href={href}
-      style={[styles.base, variant === 'primary' ? styles.primary : styles.secondary]}
+      style={[
+        styles.base,
+        variant === 'primary' ? styles.primary : styles.secondary,
+        block && styles.block,
+      ]}
     >
       {children}
     </Link>
@@ -28,19 +35,19 @@ export default function LinkButton({
 const styles = StyleSheet.create({
   base: {
     ...Typography.headline,
+    fontWeight: '800',
     alignSelf: 'flex-start',
-    minHeight: 48,
+    minHeight: 52,
     paddingVertical: 12,
     paddingHorizontal: Spacing.xl,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
+    borderWidth: Sticker.border,
+    borderColor: Colors.ink,
+    boxShadow: Sticker.shadow,
     textDecorationLine: 'none',
     textAlign: 'center',
   },
+  block: { alignSelf: 'stretch', minHeight: 58, paddingVertical: 15, fontSize: 18 },
   primary: { backgroundColor: Colors.primary, color: Colors.onPrimary },
-  secondary: {
-    backgroundColor: Colors.surface,
-    color: Colors.textPrimary,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
+  secondary: { backgroundColor: Colors.surface, color: Colors.textPrimary },
 });

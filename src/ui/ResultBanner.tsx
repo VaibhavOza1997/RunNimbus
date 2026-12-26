@@ -1,9 +1,10 @@
 // Result of an answer: icon plus words (never colour alone), announced to screen readers.
+// A sticker card: blue-tinted when right, peach when not yet, yellow when almost.
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import RichText from '@/ui/RichText';
-import { Colors, Radius, Spacing, Typography } from '@/ui/theme';
+import { Colors, Radius, Spacing, Sticker, Typography } from '@/ui/theme';
 
 export type ResultKind = 'right' | 'wrong' | 'nearMiss';
 
@@ -31,28 +32,43 @@ export default function ResultBanner({ result, message }: ResultBannerProps) {
         result === 'right' ? styles.right : result === 'wrong' ? styles.wrong : styles.near,
       ]}
     >
-      <Text style={styles.title}>
-        <Text aria-hidden>{icon} </Text>
-        {title}
-      </Text>
-      <RichText text={message} style={styles.message} />
+      <View style={styles.badge} aria-hidden importantForAccessibility="no-hide-descendants">
+        <Text style={styles.icon}>{icon}</Text>
+      </View>
+      <View style={styles.body}>
+        <Text style={styles.title}>{title}</Text>
+        <RichText text={message} style={styles.message} />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   banner: {
-    borderRadius: Radius.md,
-    borderLeftWidth: 6,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.md,
+    borderRadius: Radius.lg,
+    borderWidth: Sticker.border,
+    borderColor: Colors.ink,
+    boxShadow: Sticker.shadowSmall,
     padding: Spacing.md,
-    gap: Spacing.xs,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.divider,
   },
-  right: { borderLeftColor: Colors.success },
-  wrong: { borderLeftColor: Colors.warning },
-  near: { borderLeftColor: Colors.primary },
-  title: { ...Typography.headline, color: Colors.textPrimary },
-  message: { ...Typography.body, color: Colors.textSecondary },
+  right: { backgroundColor: Colors.primarySoft },
+  wrong: { backgroundColor: Colors.stickerPeach },
+  near: { backgroundColor: Colors.sticker },
+  badge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: Sticker.borderThin,
+    borderColor: Colors.ink,
+    backgroundColor: Colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  icon: { ...Typography.headline, fontWeight: '800', lineHeight: 20, color: Colors.textPrimary },
+  body: { flex: 1, gap: 2 },
+  title: { ...Typography.headline, fontWeight: '800', color: Colors.textPrimary },
+  message: { ...Typography.callout, color: Colors.textPrimary },
 });

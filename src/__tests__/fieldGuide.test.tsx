@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import React from 'react';
 
 import { emptyProgress, PROGRESS_KEY, serialise } from '@/core/progress/progress';
@@ -6,20 +6,18 @@ import { memoryStore } from '@/platform/storage';
 import { CONTENT_VERSION, registry } from '@/content';
 import { MISTAKES, sessionNumber } from '@/content/catalog';
 import { mistakes } from '@/content/mistakes';
-import { categoryLabel } from '@/ui/FieldGuideCard';
+import { categoryLabel } from '@/ui/categories';
 import { pageTitle } from '@/ui/Screen';
 import { createProgressStore } from '@/ui/useProgress';
 
-import FieldGuide, {
-  countLine,
-  FIELD_GUIDE_META,
-  fieldGuideEntries,
-  INTRO,
-} from '@/app/field-guide';
+import FieldGuide, { countLine, FIELD_GUIDE_META, fieldGuideEntries } from '@/app/field-guide';
 
 jest.mock('expo-router', () => {
   const { Text } = require('react-native'); // eslint-disable-line @typescript-eslint/no-require-imports
-  return { Link: ({ children }: { children: React.ReactNode }) => <Text>{children}</Text> };
+  return {
+    Link: ({ children }: { children: React.ReactNode }) => <Text>{children}</Text>,
+    usePathname: () => '/',
+  };
 });
 
 const order = registry.track.sessionOrder;
@@ -72,63 +70,89 @@ describe('categoryLabel', () => {
   });
 });
 
+const plainSlice = (text: string) =>
+  text
+    .split('`')
+    .sort((a, b) => b.length - a.length)[0]
+    .trim();
+
 describe('Mistake Field Guide page', () => {
   it('uses its own title and description', () => {
-    expect(pageTitle(FIELD_GUIDE_META)).toBe('Mistake Field Guide · RunNimbus');
+    expect(pageTitle(FIELD_GUIDE_META)).toBe('Field Guide · RunNimbus');
     expect(FIELD_GUIDE_META.description).toMatch(/Catch one in a session/);
   });
 
-  it('shows 0 caught and locks every card on a first visit', async () => {
+  it('shows 0 caught, an empty slot per mistake and no answers on a first visit', async () => {
     await render(<FieldGuide store={storeWith()} />);
     expect(headings(1)).toHaveLength(1);
-    expect(headings(1)[0]).toHaveTextContent('Mistake Field Guide');
-    expect(screen.getByText(INTRO)).toBeTruthy();
-    expect(screen.getByTestId('guide-count')).toHaveTextContent(
-      `You have caught 0 of ${total} mistakes.`
-    );
-    expect(screen.getAllByText('Not caught yet')).toHaveLength(total);
+    expect(headings(1)[0]).toHaveTextContent('Field Guide');
+    expect(screen.getByTestId('guide-count')).toHaveTextContent(`0 of ${total} mistakes caught`);
+    expect(screen.getAllByText('?', { includeHiddenElements: true })).toHaveLength(total);
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
     for (const mistake of mistakes) {
       expect(screen.queryByText(mistake.title)).toBeNull();
       expect(screen.queryByText(mistake.sourceNote)).toBeNull();
       // Explanations have inline code, so check a plain-text slice of each.
-      const plain = mistake.explanation
-        .split('`')
-        .sort((a, b) => b.length - a.length)[0]
-        .trim();
-      expect(screen.queryByText(plain, { exact: false })).toBeNull();
+      expect(screen.queryByText(plainSlice(mistake.explanation), { exact: false })).toBeNull();
     }
-    expect(screen.getAllByText(/^Catch it in session \d+: /)).toHaveLength(total);
+    expect(screen.getAllByText(/^Catch it in session \d+$/)).toHaveLength(total);
+    expect(screen.queryByTestId('guide-detail')).toBeNull();
+    const first = fieldGuideEntries([])[0];
+    expect(screen.getByTestId('guide-empty')).toHaveTextContent(
+      new RegExp(`session ${first.sessionNumber}`)
+    );
   });
 
-  it('opens a caught card with its explanation and a link to its session', async () => {
+  it('shows a caught sticker and opens the first one in the detail card', async () => {
     const progress = { ...emptyProgress(CONTENT_VERSION), caught: ['m-chmod-777'] };
     await render(<FieldGuide store={storeWith(serialise(progress))} />);
-    expect(screen.getByTestId('guide-count')).toHaveTextContent(
-      `You have caught 1 of ${total} mistakes.`
-    );
-    expect(screen.getAllByText('Not caught yet')).toHaveLength(total - 1);
+    expect(screen.getByTestId('guide-count')).toHaveTextContent(`1 of ${total} mistakes caught`);
+    expect(screen.getAllByText('?', { includeHiddenElements: true })).toHaveLength(total - 1);
+    expect(screen.queryByTestId('guide-empty')).toBeNull();
 
-    const card = screen.getByTestId('guide-card-m-chmod-777');
-    const cardHeadings = within(card).getAllByRole('heading');
-    expect(cardHeadings).toHaveLength(1);
-    expect(cardHeadings[0].props['aria-level']).toBe(3);
-    expect(cardHeadings[0]).toHaveTextContent('chmod 777');
-    expect(within(card).getByText('Too much access')).toBeTruthy();
+    const sticker = screen.getByTestId('guide-card-m-chmod-777');
+    expect(sticker.props.role ?? sticker.props.accessibilityRole).toBe('button');
+    expect(within(sticker).getByText('chmod 777')).toBeTruthy();
+    expect(within(sticker).getByText('Too much access')).toBeTruthy();
+    expect(within(sticker).getByText('Session 3')).toBeTruthy();
+
+    const detail = screen.getByTestId('guide-detail');
+    expect(detail.props['aria-label']).toBe('About chmod 777');
+    const detailHeadings = within(detail).getAllByRole('heading');
+    expect(detailHeadings).toHaveLength(1);
+    expect(detailHeadings[0].props['aria-level']).toBe(2);
+    expect(detailHeadings[0]).toHaveTextContent('chmod 777');
     expect(
-      within(card).getByText(/lets every user on the machine change or replace the file/)
+      within(detail).getByText(/lets every user on the machine change or replace the file/)
     ).toBeTruthy();
-    expect(within(card).getByText('Met in session 3: Users, root and permissions')).toBeTruthy();
-    expect(within(card).getByText(chmod.sourceNote)).toBeTruthy(); // no backticks in this note
-    expect(within(card).queryByText('Not caught yet')).toBeNull();
+    expect(within(detail).getByText('Met in session 3: Users, root and permissions')).toBeTruthy();
+    expect(within(detail).getByText(chmod.sourceNote)).toBeTruthy(); // no backticks in this note
   });
 
-  it('gives every card one level-3 heading', async () => {
-    await render(<FieldGuide store={storeWith()} />);
-    expect(headings(3)).toHaveLength(total);
+  it('switches the detail card when another sticker is selected, and marks it pressed', async () => {
+    const progress = {
+      ...emptyProgress(CONTENT_VERSION),
+      caught: ['m-chmod-777', 'm-sudo-own-files'],
+    };
+    await render(<FieldGuide store={storeWith(serialise(progress))} />);
+    const chmodSticker = screen.getByTestId('guide-card-m-chmod-777');
+    const sudoSticker = screen.getByTestId('guide-card-m-sudo-own-files');
+    expect(chmodSticker.props['aria-pressed']).toBe(true);
+    expect(sudoSticker.props['aria-pressed']).toBe(false);
+    expect(within(screen.getByTestId('guide-detail')).getAllByRole('heading')[0]).toHaveTextContent(
+      'chmod 777'
+    );
+
+    await fireEvent.press(sudoSticker);
+    expect(screen.getByTestId('guide-card-m-sudo-own-files').props['aria-pressed']).toBe(true);
+    expect(screen.getByTestId('guide-card-m-chmod-777').props['aria-pressed']).toBe(false);
+    const detail = screen.getByTestId('guide-detail');
+    expect(within(detail).getAllByRole('heading')[0]).toHaveTextContent('sudo on your own files');
+    expect(within(detail).queryByText(chmod.sourceNote)).toBeNull();
   });
 
   it('writes the count line in plain words', () => {
-    expect(countLine(2, 4)).toBe('You have caught 2 of 4 mistakes.');
-    expect(countLine(0, 1)).toBe('You have caught 0 of 1 mistake.');
+    expect(countLine(2, 4)).toBe('2 of 4 mistakes caught');
+    expect(countLine(0, 1)).toBe('0 of 1 mistake caught');
   });
 });

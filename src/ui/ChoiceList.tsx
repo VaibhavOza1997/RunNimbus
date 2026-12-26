@@ -1,12 +1,13 @@
 // A list of answer choices (risk choices and tap fixes). Touch targets are at least 44 px tall;
 // results show an icon and words, never colour alone. Keyboard: Tab to reach, Enter or Space to choose.
+// Drawn as sticker rows: white, ink outline, small hard shadow.
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import FocusPressable from '@/ui/FocusPressable';
 import RichText from '@/ui/RichText';
 
-import { Colors, Radius, Spacing, Typography } from '@/ui/theme';
+import { Colors, Radius, Spacing, Sticker, Typography } from '@/ui/theme';
 
 export interface ChoiceItem {
   id: string;
@@ -79,21 +80,28 @@ export default function ChoiceList({
 }
 
 const styles = StyleSheet.create({
-  list: { gap: Spacing.sm },
+  list: { gap: Spacing.md },
   choice: {
-    minHeight: 44,
+    minHeight: 52,
     justifyContent: 'center',
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: Radius.lg,
+    borderWidth: Sticker.borderThin,
+    borderColor: Colors.ink,
     backgroundColor: Colors.surface,
+    boxShadow: Sticker.shadowSmall,
     gap: Spacing.xs,
   },
-  selected: { borderColor: Colors.primary, borderWidth: 2 },
-  right: { borderColor: Colors.success, borderWidth: 2 },
-  wrong: { borderColor: Colors.warning, borderWidth: 2 },
-  focused: { outlineColor: Colors.textPrimary, outlineWidth: 2, outlineStyle: 'solid' },
-  text: { ...Typography.body, color: Colors.textPrimary },
-  mark: { ...Typography.subheadline, color: Colors.textSecondary, fontWeight: '600' },
+  selected: { backgroundColor: Colors.sticker, borderWidth: Sticker.border },
+  right: { backgroundColor: Colors.primarySoft, borderWidth: Sticker.border },
+  wrong: { backgroundColor: Colors.stickerPeach, borderWidth: Sticker.border },
+  focused: {
+    outlineColor: Colors.primary,
+    outlineWidth: 3,
+    outlineStyle: 'solid',
+    outlineOffset: 3,
+  },
+  text: { ...Typography.body, fontWeight: '500', color: Colors.textPrimary },
+  mark: { ...Typography.subheadline, color: Colors.textPrimary, fontWeight: '700' },
 });

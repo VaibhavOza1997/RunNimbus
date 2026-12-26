@@ -75,7 +75,7 @@ const storageBoundary = {
 // Lesson text ships only with its own page (openspec/changes/scale-foundations, D29). Pages and components
 // use the small catalog; only a session's route file imports that session's content file.
 const contentMessage =
-  'Import @/content/catalog (or @/content/examples). Only a session route file may import its own session content.';
+  'Import @/content/catalog. Only a session route file may import its own session content.';
 // Matches the registry or a session/library file by alias or relative path ("../content", "./tracks/...").
 const REGISTRY = '^(@/|(\\.{1,2}/)+)(.*/)?content(/|/index(\\.tsx?)?)?$';
 const LESSONS = '^(@/|(\\.{1,2}/)+)(.*/)?content/(tracks|concepts|mistakes)(\\.tsx?|/.*)?$';

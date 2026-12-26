@@ -1,11 +1,10 @@
-// Typed fix input with token chips and the symbol row (task 7.5).
+// Typed fix input with token chips and the symbol row (task 7.5), in a white sticker frame.
 import React, { useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
-import FocusPressable from '@/ui/FocusPressable';
-
+import Button from '@/ui/Button';
 import { keepFocusOnSubmit } from '@/ui/keepFocus';
-import { Colors, Radius, Spacing, Typography } from '@/ui/theme';
+import { Colors, Radius, Spacing, Sticker, Typography } from '@/ui/theme';
 import SymbolRow from '@/ui/SymbolRow';
 import TokenChips from '@/ui/TokenChips';
 
@@ -73,64 +72,44 @@ export default function TypedAnswer({
       {tokens.length ? <TokenChips tokens={tokens} onInsert={insertWord} /> : null}
       <SymbolRow onInsert={insertSymbol} />
       <View style={styles.actions}>
-        <FocusPressable
-          role="button"
-          aria-label="Clear the answer"
+        <Button
+          label="Clear"
+          accessibilityLabel="Clear the answer"
+          variant="secondary"
           onPress={() => setValue('')}
-          style={({ focused }) => [styles.secondary, focused && styles.focused]}
-        >
-          <Text style={styles.secondaryText}>Clear</Text>
-        </FocusPressable>
-        <FocusPressable
-          role="button"
-          aria-label="Check my answer"
-          aria-disabled={disabled}
+        />
+        <Button
+          label="Check"
+          accessibilityLabel="Check my answer"
           disabled={disabled}
           onPress={submit}
-          style={({ focused }) => [styles.primary, focused && styles.focused]}
-        >
-          <Text style={styles.primaryText}>Check</Text>
-        </FocusPressable>
+        />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { gap: Spacing.md },
+  box: {
+    gap: Spacing.md,
+    backgroundColor: Colors.surface,
+    borderWidth: Sticker.border,
+    borderColor: Colors.ink,
+    borderRadius: 18,
+    boxShadow: Sticker.shadow,
+    padding: Spacing.lg,
+  },
   input: {
     ...Typography.terminal,
     fontSize: 16,
-    color: Colors.onDark,
+    color: Colors.terminalText,
     backgroundColor: Colors.terminalBg,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    borderWidth: Sticker.borderThin,
+    borderColor: Colors.ink,
     padding: Spacing.md,
-    minHeight: 48,
+    minHeight: 52,
   },
   warning: { ...Typography.footnote, color: Colors.warning },
-  actions: { flexDirection: 'row', gap: Spacing.md, justifyContent: 'flex-end' },
-  primary: {
-    minHeight: 44,
-    minWidth: 88,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  primaryText: { ...Typography.headline, color: Colors.onPrimary },
-  secondary: {
-    minHeight: 44,
-    minWidth: 88,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  secondaryText: { ...Typography.headline, color: Colors.textPrimary },
-  focused: { outlineColor: Colors.textPrimary, outlineWidth: 2, outlineStyle: 'solid' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, justifyContent: 'flex-end' },
 });

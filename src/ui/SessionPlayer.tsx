@@ -1,6 +1,9 @@
 // Plays one session: draws the flow state from src/core/session/flow and sends it events.
-import React, { useState } from 'react';
+// Drawn as the "Sticker Notebook" (openspec/changes/sticker-notebook): a sticker progress bar, Cloudy
+// beside a speech-bubble sticker, and big block buttons for the game's choices.
+import React, { useState, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import type { SessionFile } from '@/core/content/types';
 import {
@@ -22,8 +25,7 @@ import Cloudy, { type CloudyMood } from '@/ui/Cloudy';
 import CorrectedVersion from '@/ui/CorrectedVersion';
 import PracticeTerminal from '@/ui/PracticeTerminal';
 import ResultBanner from '@/ui/ResultBanner';
-import { textStyles } from '@/ui/Screen';
-import { Colors, Spacing } from '@/ui/theme';
+import { Colors, Radius, Spacing, Sticker, Typography } from '@/ui/theme';
 import TypedAnswer from '@/ui/TypedAnswer';
 
 export const PART_NAMES = {
@@ -41,8 +43,12 @@ export interface SessionResult {
 
 export interface SessionPlayerProps {
   file: SessionFile;
+  /** The session's place in the track, shown as "Session 3 · Part 1 of 4". */
+  sessionNumber?: number;
   /** Called once, when the last challenge is done, with the run's stars and the mistakes caught. */
   onFinish: (result: SessionResult) => void;
+  /** Called once, on the learner's first action (so leaving can ask first). */
+  onStart?: () => void;
 }
 
 function moodFor(state: FlowState): CloudyMood {
@@ -50,10 +56,98 @@ function moodFor(state: FlowState): CloudyMood {
   return state.feedback.result === 'right' ? 'happy' : 'lookTogether';
 }
 
-export default function SessionPlayer({ file, onFinish }: SessionPlayerProps) {
+/** "Session 3 · Part 2 of 4: Try it", plus a four-segment bar that repeats it for sighted readers. */
+function PartHeader({
+  part,
+  sessionNumber,
+  title,
+}: {
+  part: keyof typeof PART_NUMBER;
+  sessionNumber?: number;
+  title: string;
+}) {
+  const number = PART_NUMBER[part];
+  const where = `Part ${number} of 4: ${PART_NAMES[part]}`;
+  return (
+    <View style={styles.header}>
+      <Text style={styles.eyebrow}>
+        {sessionNumber ? `Session ${sessionNumber} · ${where}` : where}
+      </Text>
+      <View style={styles.bar} aria-hidden importantForAccessibility="no-hide-descendants">
+        {[1, 2, 3, 4].map(segment => (
+          <View
+            key={segment}
+            style={[
+              styles.segment,
+              segment < number && styles.segmentDone,
+              segment === number && styles.segmentCurrent,
+            ]}
+          />
+        ))}
+      </View>
+      <Text role="heading" aria-level={1} style={styles.title}>
+        {title}
+      </Text>
+    </View>
+  );
+}
+
+/** Cloudy beside a speech-bubble sticker. */
+function CloudySays({ mood, children }: { mood: CloudyMood; children: string }) {
+  return (
+    <View style={styles.cloudyRow}>
+      <Cloudy mood={mood} size={64} />
+      <View style={styles.bubble}>
+        <Text style={styles.bubbleText}>{children}</Text>
+      </View>
+    </View>
+  );
+}
+
+const ICON_SIZE = 22;
+function FlagIcon() {
+  return (
+    <Svg width={ICON_SIZE} height={ICON_SIZE} viewBox="0 0 24 24" aria-hidden>
+      <Path
+        d="M5 21V4M5 4h11l-2 4 2 4H5"
+        stroke={Colors.ink}
+        strokeWidth={2.6}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+function CheckIcon() {
+  return (
+    <Svg width={ICON_SIZE} height={ICON_SIZE} viewBox="0 0 24 24" aria-hidden>
+      <Path
+        d="M5 12.5l4.5 4.5L19 7"
+        stroke={Colors.ink}
+        strokeWidth={2.6}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export default function SessionPlayer({
+  file,
+  sessionNumber,
+  onFinish,
+  onStart,
+}: SessionPlayerProps) {
   const [state, setState] = useState<FlowState>(startFlow);
   const [tally, setTally] = useState<Tally>(emptyTally);
+  const started = useRef(false);
   const send = (event: FlowEvent) => {
+    if (!started.current) {
+      started.current = true;
+      onStart?.();
+    }
     const next = reduce(file, state, event);
     const nextTally = addToTally(file, state, event, next, tally);
     setState(next);
@@ -66,26 +160,28 @@ export default function SessionPlayer({ file, onFinish }: SessionPlayerProps) {
 
   return (
     <View style={styles.player}>
-      <Text style={textStyles.muted}>
-        Part {PART_NUMBER[step.kind]} of 4: {PART_NAMES[step.kind]}
-      </Text>
+      <PartHeader part={step.kind} sessionNumber={sessionNumber} title={file.session.title} />
       {step.kind === 'teach' ? (
         <>
-          <Blocks blocks={file.session.parts.teach} />
-          <Button label="Next: try it" onPress={() => send({ type: 'next' })} />
+          <View style={styles.page}>
+            <Blocks blocks={file.session.parts.teach} />
+          </View>
+          <Button block label="Next: try it" onPress={() => send({ type: 'next' })} />
         </>
       ) : step.kind === 'practice' ? (
         <>
-          <Text style={textStyles.body}>
+          <CloudySays mood="idle">
             Try the commands from this session. Type help to see what this practice terminal knows.
-          </Text>
+          </CloudySays>
           <PracticeTerminal script={file.terminalScript} />
-          <Button label="Next: what can go wrong" onPress={() => send({ type: 'next' })} />
+          <Button block label="Next: what can go wrong" onPress={() => send({ type: 'next' })} />
         </>
       ) : step.kind === 'consequence' ? (
         <>
-          <Blocks blocks={file.session.parts.consequence} />
-          <Button label="Next: check a suggestion" onPress={() => send({ type: 'next' })} />
+          <View style={styles.page}>
+            <Blocks blocks={file.session.parts.consequence} />
+          </View>
+          <Button block label="Next: check a suggestion" onPress={() => send({ type: 'next' })} />
         </>
       ) : (
         <ChallengeView file={file} state={state} send={send} />
@@ -110,13 +206,10 @@ function ChallengeView({
 
   return (
     <View style={styles.player} key={challenge.id}>
-      <Text style={textStyles.muted}>
+      <Text style={styles.count}>
         Suggestion {step.index + 1} of {file.challenges.length}
       </Text>
-      <View style={styles.cloudyRow}>
-        <Cloudy mood={moodFor(state)} size={72} />
-        <Text style={[textStyles.body, styles.cloudyText]}>{prompts[step.stage]}</Text>
-      </View>
+      <CloudySays mood={moodFor(state)}>{prompts[step.stage]}</CloudySays>
       <AiSuggestionPanel
         lines={challenge.aiSuggestion.lines}
         onSelectLine={
@@ -126,17 +219,22 @@ function ChallengeView({
       />
 
       {step.stage === 'judge' ? (
-        <View style={styles.row}>
+        <View style={styles.actions}>
           <Button
-            label="Accept it"
-            accessibilityLabel="Accept the suggestion"
-            onPress={() => send({ type: 'accept' })}
-          />
-          <Button
+            block
             label="Flag a problem"
             accessibilityLabel="Flag a problem with the suggestion"
-            variant="secondary"
+            variant="highlight"
+            icon={<FlagIcon />}
             onPress={() => send({ type: 'flag' })}
+          />
+          <Button
+            block
+            label="Accept it"
+            accessibilityLabel="Accept the suggestion"
+            variant="secondary"
+            icon={<CheckIcon />}
+            onPress={() => send({ type: 'accept' })}
           />
         </View>
       ) : null}
@@ -167,7 +265,7 @@ function ChallengeView({
       ) : null}
       {canShowMe(state) ? (
         <View style={styles.showMe}>
-          <Text style={textStyles.muted}>
+          <Text style={styles.showMeText}>
             Stuck? That is fine. You can see this step answered and keep going.
           </Text>
           <Button
@@ -183,6 +281,7 @@ function ChallengeView({
         <>
           <CorrectedVersion kind={challenge.kind} lines={challenge.corrected.lines} />
           <Button
+            block
             label={last ? 'Finish session' : 'Next suggestion'}
             onPress={() => send({ type: 'next' })}
           />
@@ -203,13 +302,59 @@ const prompts: Record<Stage, string> = {
 
 const styles = StyleSheet.create({
   player: { gap: Spacing.lg },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
-  cloudyRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  cloudyText: { flex: 1 },
+  header: { gap: Spacing.sm },
+  eyebrow: { ...Typography.footnote, fontWeight: '700', color: Colors.textSecondary },
+  bar: { flexDirection: 'row', gap: 6 },
+  segment: {
+    flex: 1,
+    height: 12,
+    borderRadius: Radius.sm,
+    borderWidth: Sticker.borderThin,
+    borderColor: Colors.ink,
+    backgroundColor: Colors.surface,
+  },
+  segmentDone: { backgroundColor: Colors.primary },
+  segmentCurrent: { backgroundColor: Colors.sticker },
+  title: {
+    ...Typography.title2,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    marginTop: Spacing.xs,
+  },
+  count: { ...Typography.footnote, fontWeight: '700', color: Colors.textSecondary },
+  // A notebook page for teaching text.
+  page: {
+    backgroundColor: Colors.surface,
+    borderWidth: Sticker.border,
+    borderColor: Colors.ink,
+    borderRadius: 18,
+    boxShadow: Sticker.shadow,
+    padding: Spacing.lg,
+  },
+  cloudyRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.sm },
+  bubble: {
+    flex: 1,
+    backgroundColor: Colors.surface,
+    borderWidth: Sticker.borderThin,
+    borderColor: Colors.ink,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderBottomRightRadius: 16,
+    borderBottomLeftRadius: 4,
+    boxShadow: Sticker.shadowSmall,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: 14,
+  },
+  bubbleText: { ...Typography.callout, color: Colors.textPrimary },
+  actions: { gap: Spacing.md },
   showMe: {
     gap: Spacing.sm,
     padding: Spacing.md,
-    borderRadius: 12,
+    borderRadius: Radius.lg,
+    borderWidth: Sticker.borderThin,
+    borderColor: Colors.ink,
+    borderStyle: 'dashed',
     backgroundColor: Colors.surface,
   },
+  showMeText: { ...Typography.subheadline, color: Colors.textSecondary },
 });

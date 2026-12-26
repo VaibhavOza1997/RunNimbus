@@ -1,14 +1,18 @@
-// Standard button: at least 44 px tall, visible keyboard focus.
+// Standard button, drawn as a sticker (ink outline, hard shadow): at least 44 px tall, visible focus.
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 
 import FocusPressable from '@/ui/FocusPressable';
-import { Colors, Radius, Spacing, Typography } from '@/ui/theme';
+import { Colors, Radius, Spacing, Sticker, Typography } from '@/ui/theme';
 
 export interface ButtonProps {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger';
+  variant?: 'primary' | 'secondary' | 'highlight' | 'danger';
+  /** Fill the width of its column (big game buttons). */
+  block?: boolean;
+  /** Small icon shown before the label. */
+  icon?: React.ReactNode;
   accessibilityLabel?: string;
   disabled?: boolean;
 }
@@ -19,6 +23,8 @@ export default function Button({
   variant = 'primary',
   accessibilityLabel,
   disabled,
+  block,
+  icon,
 }: ButtonProps) {
   return (
     <FocusPressable
@@ -30,11 +36,20 @@ export default function Button({
       style={({ focused }) => [
         styles.base,
         styles[variant],
+        block && styles.block,
         disabled && styles.disabled,
         focused && styles.focused,
       ]}
     >
-      <Text style={[styles.text, variant === 'secondary' && styles.secondaryText]}>{label}</Text>
+      {icon}
+      <Text
+        style={[
+          styles.text,
+          (variant === 'secondary' || variant === 'highlight') && styles.inkText,
+        ]}
+      >
+        {label}
+      </Text>
     </FocusPressable>
   );
 }
@@ -42,18 +57,30 @@ export default function Button({
 const styles = StyleSheet.create({
   base: {
     alignSelf: 'flex-start',
-    minHeight: 44,
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    minHeight: 52,
     minWidth: 88,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: Radius.lg,
+    borderWidth: Sticker.border,
+    borderColor: Colors.ink,
+    boxShadow: Sticker.shadow,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  block: { alignSelf: 'stretch', minHeight: 58 },
   primary: { backgroundColor: Colors.primary },
-  secondary: { borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface },
+  secondary: { backgroundColor: Colors.surface },
+  highlight: { backgroundColor: Colors.sticker },
   danger: { backgroundColor: Colors.danger },
   disabled: { opacity: 0.5 },
-  focused: { outlineColor: Colors.textPrimary, outlineWidth: 2, outlineStyle: 'solid' },
-  text: { ...Typography.headline, color: Colors.onPrimary },
-  secondaryText: { color: Colors.textPrimary },
+  focused: {
+    outlineColor: Colors.primary,
+    outlineWidth: 3,
+    outlineStyle: 'solid',
+    outlineOffset: 3,
+  },
+  text: { ...Typography.headline, fontWeight: '800', color: Colors.onPrimary },
+  inkText: { color: Colors.textPrimary },
 });
