@@ -3,23 +3,6 @@ import { ids, type SessionFile } from '@/core/content/types';
 
 const session = ids.session('s01-terminal');
 
-const LS_LA = [
-  'total 24',
-  'drwxrwxr-x 3 student student 4096 Dec 26 01:05 .',
-  'drwxrwxr-x 3 student student 4096 Dec 26 01:05 ..',
-  '-rw-rw-r-- 1 student student   12 Dec 26 01:05 .bashrc-demo',
-  '-rw-r--r-- 1 student student   37 Dec 26 01:05 hello.sh',
-  '-rw-rw-r-- 1 student student    9 Dec 26 01:05 notes.txt',
-  'drwxrwxr-x 2 student student 4096 Dec 26 01:05 projects',
-].join('\n');
-
-const LS_L = [
-  'total 12',
-  '-rw-r--r-- 1 student student   37 Dec 26 01:05 hello.sh',
-  '-rw-rw-r-- 1 student student    9 Dec 26 01:05 notes.txt',
-  'drwxrwxr-x 2 student student 4096 Dec 26 01:05 projects',
-].join('\n');
-
 export const s01Terminal: SessionFile = {
   file: 'tracks/track-1/s01-terminal.ts',
   session: {
@@ -178,12 +161,13 @@ export const s01Terminal: SessionFile = {
         '/home/student/.bashrc-demo',
         '/home/student/projects/',
       ],
+      // The practice terminal builds ls -l and ls -la from these (checked in terminalListings.test.ts).
+      details: {
+        '/home/student/hello.sh': { mode: 'rw-r--r--', size: 37 },
+        '/home/student/notes.txt': { size: 9 },
+        '/home/student/.bashrc-demo': { size: 12 },
+      },
     },
-    commands: [
-      { pattern: 'ls -la', output: LS_LA },
-      { pattern: 'ls -al', output: LS_LA },
-      { pattern: 'ls -l', output: LS_L },
-      { pattern: 'echo hello', output: 'hello' },
-    ],
+    commands: [{ pattern: 'echo hello', output: 'hello' }],
   },
 };

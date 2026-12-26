@@ -119,4 +119,81 @@ describe('practice terminal', () => {
     const result = run(createTerminal(dockerScript), '<script>alert(1)</script>');
     expect(result.lines[0]).toEqual({ kind: 'input', text: '<script>alert(1)</script>' });
   });
+
+  describe('permissions', () => {
+    const permScript: TerminalScript = {
+      id: ids.terminal('t-perm'),
+      sessionId: ids.session('s03-users-permissions'),
+      start: {
+        cwd: '/home/student',
+        files: ['/home/student/hello.sh', '/home/student/notes.txt', '/home/student/projects/'],
+        details: {
+          '/home/student/hello.sh': { mode: 'rw-r--r--', size: 37, runs: 'Hello from a script' },
+          '/home/student/notes.txt': { size: 9 },
+        },
+      },
+      commands: [],
+    };
+    const fresh = () => createTerminal(permScript);
+
+    it('refuses to run a script without x, then runs it after chmod u+x', () => {
+      const denied = runAll(fresh(), ['./hello.sh']);
+      expect(denied.lines[1]).toEqual({
+        kind: 'error',
+        text: 'bash: ./hello.sh: Permission denied',
+      });
+      const ran = runAll(fresh(), ['chmod u+x hello.sh', './hello.sh']);
+      expect(ran.lines.at(-1)).toEqual({ kind: 'output', text: 'Hello from a script' });
+    });
+
+    it('shows the change in ls -l', () => {
+      expect(texts(runAll(fresh(), ['ls -l hello.sh']))).toContain(
+        '-rw-r--r-- 1 student student 37 Dec 26 01:05 hello.sh'
+      );
+      expect(texts(runAll(fresh(), ['chmod u+x hello.sh', 'ls -l hello.sh']))).toContain(
+        '-rwxr--r-- 1 student student 37 Dec 26 01:05 hello.sh'
+      );
+      expect(texts(runAll(fresh(), ['chmod 777 hello.sh', 'ls -l hello.sh']))).toContain(
+        '-rwxrwxrwx 1 student student 37'
+      );
+    });
+
+    it('lists a folder like ls -l and ls -la, with aligned sizes', () => {
+      expect(texts(runAll(fresh(), ['ls -l']))).toContain(
+        [
+          'total 12',
+          '-rw-r--r-- 1 student student   37 Dec 26 01:05 hello.sh',
+          '-rw-rw-r-- 1 student student    9 Dec 26 01:05 notes.txt',
+          'drwxrwxr-x 2 student student 4096 Dec 26 01:05 projects',
+        ].join('\n')
+      );
+      const all = texts(runAll(fresh(), ['ls -la']));
+      expect(all).toContain(' .\n');
+      expect(all).toContain(' ..\n');
+    });
+
+    it('does not run folders, missing files or bare names', () => {
+      expect(texts(runAll(fresh(), ['./projects']))).toBe(
+        './projects\nbash: ./projects: Is a directory'
+      );
+      expect(texts(runAll(fresh(), ['./nope.sh']))).toContain('No such file or directory');
+      expect(texts(runAll(fresh(), ['hello.sh']))).toContain('hello.sh: command not found');
+    });
+
+    it('rejects bad modes and missing files, and a removed file loses its mode', () => {
+      expect(texts(runAll(fresh(), ['chmod q+z hello.sh']))).toContain(
+        "chmod: invalid mode: 'q+z'"
+      );
+      expect(texts(runAll(fresh(), ['chmod u+x nope.sh']))).toContain(
+        "chmod: cannot access 'nope.sh'"
+      );
+      const again = runAll(fresh(), [
+        'chmod 777 notes.txt',
+        'rm notes.txt',
+        'touch notes.txt',
+        'ls -l notes.txt',
+      ]);
+      expect(texts(again)).toContain('-rw-rw-r-- 1 student student 0 Dec 26 01:05 notes.txt');
+    });
+  });
 });

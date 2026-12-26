@@ -125,10 +125,20 @@ export interface TerminalCommand {
   effect?: { mkdir?: string; cd?: string; rm?: string; touch?: string };
 }
 
+/** Extra facts about one pretend file, for `ls -l`, `chmod` and running it with `./`. */
+export interface TerminalFileDetails {
+  /** Permissions as `ls -l` shows them after the type letter, e.g. `rw-r--r--`. Default `rw-r--r--`. */
+  mode?: string;
+  /** Size in bytes for `ls -l`. Default 0. */
+  size?: number;
+  /** What the file prints when run with `./name` (it must also have `x` for its owner). */
+  runs?: string;
+}
+
 export interface TerminalScript {
   id: TerminalScriptId;
   sessionId: SessionId;
-  start?: { cwd: string; files: string[] };
+  start?: { cwd: string; files: string[]; details?: Record<string, TerminalFileDetails> };
   commands: TerminalCommand[];
 }
 
