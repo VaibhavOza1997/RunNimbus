@@ -1,17 +1,21 @@
-// Station map: the Track 1 district of Nimbus Station (docs/plans/game-and-scale.md, section 3, phase 1a).
-// Sessions are stops on a winding path. The map is a pointer shortcut only: screen readers skip it and its
-// stops take no keyboard focus, because the plain session list under it on the home page is the
-// accessible path. It is drawn still, so there is nothing to turn off for reduced motion.
+// Station map: the Track 1 district of Nimbus Station (docs/plans/game-and-scale.md, section 3, phase 1a),
+// drawn as stickers on graph paper (openspec/changes/sticker-notebook). Sessions are stops on a winding,
+// dashed ink trail: done = blue sticker with a check, next = big yellow sticker with Cloudy above it,
+// open = white sticker with its number, planned = dashed circle marked "Being built". Only the written
+// stops and enough planned ones to finish the last row are drawn; the rest are summed up in one line.
+// The map is a pointer shortcut only: screen readers skip it and its stops take no keyboard focus,
+// because the plain session list on the home page is the accessible path. It is drawn still, so there
+// is nothing to turn off for reduced motion.
 import { Link, type Href } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
 import type { SessionId } from '@/core/content/types';
 import { isWritten, sessionNumber, sessionTitle } from '@/content/catalog';
 import Cloudy from '@/ui/Cloudy';
 import { sessionPath } from '@/ui/paths';
-import { Colors, Fonts, Spacing, Typography } from '@/ui/theme';
+import { Colors, Fonts, Spacing, Sticker, Typography } from '@/ui/theme';
 
 export type StopStatus = 'done' | 'next' | 'open' | 'planned';
 
@@ -50,20 +54,38 @@ export function columnsFor(width: number): number {
   return width >= 700 ? 5 : 3;
 }
 
+/**
+ * How many stops to draw: every stop up to the last written one, then planned stops until the row is
+ * full (at least one, so the learner sees what comes next). Never more than there are.
+ */
+export function shownCount(stops: readonly StationStop[], columns: number): number {
+  let lastWritten = -1;
+  stops.forEach((stop, i) => {
+    if (stop.status !== 'planned') lastWritten = i;
+  });
+  const base = lastWritten + 2; // the written stops plus one planned stop
+  const filled = Math.ceil(base / columns) * columns;
+  return Math.min(stops.length, filled);
+}
+
 // Geometry, in px.
-const R = 22; // stop radius
-const SIDE = 18; // room at each side for the path's turns
-const LABEL_TOP = 36; // room for the district label
-const CLOUDY = 40; // Cloudy's size above the next stop
-const ABOVE = CLOUDY + 6; // room above each stop's circle
+const SLOT = 72; // the biggest sticker (the next stop); every stop is centred in a slot this tall
+const SIZE: Record<StopStatus, number> = { next: 72, done: 60, open: 56, planned: 46 };
+const SIDE = 22; // room at each side for the trail's turns
+const TOP = 4;
+const CLOUDY = 64; // Cloudy's size above the next stop
+const ABOVE = CLOUDY + 2; // room above each stop's sticker
 const LABEL_GAP = 8;
 /** Title lines under a stop: 3 in the narrow phone columns so titles are not cut, 2 on wide screens. */
 const labelLines = (columns: number) => (columns >= 5 ? 2 : 3);
 const LABEL_LINE_HEIGHT = Typography.footnote.lineHeight;
 const STARS_HEIGHT = 20;
-const ROW_GAP = 10;
+const ROW_GAP = 8;
+const MORE_HEIGHT = 28;
 const rowHeight = (columns: number) =>
-  ABOVE + 2 * R + LABEL_GAP + labelLines(columns) * LABEL_LINE_HEIGHT + STARS_HEIGHT + ROW_GAP;
+  ABOVE + SLOT + LABEL_GAP + labelLines(columns) * LABEL_LINE_HEIGHT + STARS_HEIGHT + ROW_GAP;
+/** A slight, fixed tilt per stop so the stickers look placed by hand. */
+const TILTS = [-6, 4, -3, 5, -4, 3, -5, 2, -2, 6, -3, 4, -4];
 
 interface Point {
   x: number;
@@ -76,22 +98,24 @@ export function stopPoints(count: number, width: number, columns: number): Point
   return Array.from({ length: count }, (_, i) => {
     const row = Math.floor(i / columns);
     const col = row % 2 === 0 ? i % columns : columns - 1 - (i % columns);
-    return { x: SIDE + (col + 0.5) * cell, y: LABEL_TOP + row * rowHeight(columns) + ABOVE + R };
+    return { x: SIDE + (col + 0.5) * cell, y: TOP + row * rowHeight(columns) + ABOVE + SLOT / 2 };
   });
 }
 
-/** One path through every stop: straight along a row, a rounded turn at the end of it. */
+/** One trail through every stop: a gentle wave along a row, a rounded turn at the end of it. */
 function pathThrough(points: Point[], columns: number, width: number): string {
   if (!points.length) return '';
   const cell = (width - 2 * SIDE) / columns;
-  // The turn bulges out past the end stop's label, into the side room.
+  // The turn bulges out past the end stop, into the side room.
   const bulge = ((cell / 2 + SIDE - 4) * 4) / 3;
   let d = `M ${points[0].x} ${points[0].y}`;
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];
     const b = points[i];
     if (a.y === b.y) {
-      d += ` L ${b.x} ${b.y}`;
+      // A small wave between stops on the same row, alternating up and down.
+      const lift = i % 2 === 0 ? 18 : -18;
+      d += ` Q ${(a.x + b.x) / 2} ${a.y + lift}, ${b.x} ${b.y}`;
     } else {
       const out = Math.floor((i - 1) / columns) % 2 === 0 ? bulge : -bulge;
       d += ` C ${a.x + out} ${a.y}, ${b.x + out} ${b.y}, ${b.x} ${b.y}`;
@@ -100,83 +124,51 @@ function pathThrough(points: Point[], columns: number, width: number): string {
   return d;
 }
 
-function StopMark({ stop, at }: { stop: StationStop; at: Point }) {
-  const { x, y } = at;
-  switch (stop.status) {
-    case 'done':
-      return (
-        <>
-          <Circle cx={x} cy={y} r={R} fill={Colors.primary} />
-          <Path
-            d={`M ${x - 9} ${y + 1} L ${x - 3} ${y + 7} L ${x + 9} ${y - 6}`}
-            stroke={Colors.onPrimary}
-            strokeWidth={3.5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </>
-      );
-    case 'next':
-      return (
-        <>
-          <Circle cx={x} cy={y} r={R + 7} fill={Colors.primarySoft} />
-          <Circle
-            cx={x}
-            cy={y}
-            r={R - 2}
-            fill={Colors.surface}
-            stroke={Colors.primary}
-            strokeWidth={5}
-          />
-          <StopNumber stop={stop} at={at} color={Colors.primary} />
-        </>
-      );
-    case 'open':
-      return (
-        <>
-          <Circle
-            cx={x}
-            cy={y}
-            r={R - 1}
-            fill={Colors.surface}
-            stroke={Colors.primary}
-            strokeWidth={2}
-          />
-          <StopNumber stop={stop} at={at} color={Colors.primary} />
-        </>
-      );
-    default:
-      return (
-        <>
-          <Circle
-            cx={x}
-            cy={y}
-            r={R - 1}
-            fill={Colors.background}
-            stroke={Colors.border}
-            strokeWidth={2}
-            strokeDasharray="4 4"
-          />
-          <StopNumber stop={stop} at={at} color={Colors.textSecondary} />
-        </>
-      );
-  }
+function Check({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d="M5 12.5l4.5 4.5L19 7"
+        stroke={Colors.onPrimary}
+        strokeWidth={3.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+    </Svg>
+  );
 }
 
-function StopNumber({ stop, at, color }: { stop: StationStop; at: Point; color: string }) {
+function StopSticker({ stop, tilt }: { stop: StationStop; tilt: number }) {
+  const size = SIZE[stop.status];
+  const shape = { width: size, height: size, borderRadius: size / 2 };
+  if (stop.status === 'planned') {
+    return (
+      <View style={[styles.sticker, styles.planned, shape]}>
+        <Text style={styles.plannedNumber}>{stop.number}</Text>
+      </View>
+    );
+  }
   return (
-    <SvgText
-      x={at.x}
-      y={at.y + 6}
-      textAnchor="middle"
-      fontFamily={Fonts.sans}
-      fontSize={17}
-      fontWeight="700"
-      fill={color}
+    <View
+      style={[
+        styles.sticker,
+        styles.inked,
+        shape,
+        stop.status === 'done' && styles.done,
+        stop.status === 'next' && styles.next,
+        stop.status === 'open' && styles.open,
+        { transform: [{ rotate: `${tilt}deg` }] },
+      ]}
     >
-      {String(stop.number)}
-    </SvgText>
+      {stop.status === 'done' ? (
+        <Check size={30} />
+      ) : (
+        <Text style={[styles.number, stop.status === 'next' && styles.nextNumber]}>
+          {stop.number}
+        </Text>
+      )}
+    </View>
   );
 }
 
@@ -213,15 +205,15 @@ export default function StationMap({ stops }: { stops: StationStop[] }) {
     if (measured !== width) setWidth(measured);
   };
 
+  // Before the width is known, reserve the phone layout's height: most learners are on phones, so for
+  // them the page under the map does not jump when the map appears.
   const columns = columnsFor(width);
-  const rows = Math.ceil(stops.length / columns);
-  // Before the width is known (and in the static HTML), reserve the phone layout's height: most learners
-  // are on phones, so for them the list under the map does not jump when the map appears.
-  const reserved = columnsFor(0);
-  const height =
-    LABEL_TOP +
-    (width ? rows : Math.ceil(stops.length / reserved)) * rowHeight(width ? columns : reserved);
-  const points = width ? stopPoints(stops.length, width, columns) : [];
+  const count = shownCount(stops, columns);
+  const shown = stops.slice(0, count);
+  const more = stops.length - count;
+  const rows = Math.ceil(count / columns);
+  const height = TOP + rows * rowHeight(columns) + (more > 0 ? MORE_HEIGHT : 0);
+  const points = width ? stopPoints(count, width, columns) : [];
   const cell = (width - 2 * SIDE) / columns;
 
   return (
@@ -234,35 +226,31 @@ export default function StationMap({ stops }: { stops: StationStop[] }) {
     >
       {width ? (
         <>
-          <Text style={styles.district}>Terminal Deck</Text>
           <View style={StyleSheet.absoluteFill}>
             <Svg width={width} height={height}>
               <Path
                 d={pathThrough(points, columns, width)}
-                stroke={Colors.primarySoft}
-                strokeWidth={10}
+                stroke={Colors.ink}
+                strokeWidth={2.5}
+                strokeDasharray="7 7"
                 strokeLinecap="round"
-                strokeLinejoin="round"
                 fill="none"
               />
-              {stops.map((stop, i) => (
-                <StopMark key={stop.id} stop={stop} at={points[i]} />
-              ))}
             </Svg>
           </View>
-          {stops.map((stop, i) => {
+          {shown.map((stop, i) => {
             const p = points[i];
-            const box = {
-              left: p.x - cell / 2,
-              top: p.y - R - ABOVE,
-              width: cell,
-            };
+            const box = { left: p.x - cell / 2, top: p.y - SLOT / 2 - ABOVE, width: cell };
             const body = (
               <>
                 <View style={styles.cloudySlot}>
-                  {stop.status === 'next' ? <Cloudy mood="happy" size={CLOUDY} /> : null}
+                  {stop.status === 'next' ? (
+                    <Cloudy mood="happy" size={CLOUDY} backdrop={false} />
+                  ) : null}
                 </View>
-                <View style={styles.hit} />
+                <View style={styles.slot}>
+                  <StopSticker stop={stop} tilt={TILTS[i % TILTS.length]} />
+                </View>
                 <StopLabel stop={stop} lines={labelLines(columns)} />
               </>
             );
@@ -287,6 +275,11 @@ export default function StationMap({ stops }: { stops: StationStop[] }) {
               </Link>
             );
           })}
+          {more > 0 ? (
+            <Text style={styles.more} testID="station-more">
+              {`+${more} more being built`}
+            </Text>
+          ) : null}
         </>
       ) : null}
     </View>
@@ -295,27 +288,58 @@ export default function StationMap({ stops }: { stops: StationStop[] }) {
 
 const styles = StyleSheet.create({
   map: { width: '100%', position: 'relative' },
-  district: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    ...Typography.footnote,
+  stop: { position: 'absolute', alignItems: 'center', paddingHorizontal: Spacing.xs },
+  cloudySlot: { height: ABOVE, justifyContent: 'flex-end', marginBottom: 2, zIndex: 1 },
+  slot: {
+    height: SLOT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: LABEL_GAP,
+  },
+  sticker: { alignItems: 'center', justifyContent: 'center' },
+  inked: { borderWidth: Sticker.border, borderColor: Colors.ink, boxShadow: Sticker.shadowSmall },
+  done: { backgroundColor: Colors.primary },
+  next: { backgroundColor: Colors.sticker, boxShadow: Sticker.shadow },
+  open: { backgroundColor: Colors.surface },
+  planned: {
+    borderWidth: 2.5,
+    borderStyle: 'dashed',
+    borderColor: Colors.textSecondary,
+    backgroundColor: Colors.background,
+  },
+  number: {
+    fontFamily: Fonts.sans,
+    fontSize: 22,
+    lineHeight: 26,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+  nextNumber: { fontSize: 28, lineHeight: 32 },
+  plannedNumber: {
+    fontFamily: Fonts.sans,
+    fontSize: 17,
+    lineHeight: 22,
     fontWeight: '700',
     color: Colors.textSecondary,
   },
-  stop: { position: 'absolute', alignItems: 'center', paddingHorizontal: Spacing.xs },
-  cloudySlot: { height: ABOVE, justifyContent: 'flex-end', paddingBottom: 2 },
-  hit: { width: 2 * R + 8, height: 2 * R, marginBottom: LABEL_GAP },
   title: {
     ...Typography.footnote,
-    fontWeight: '600',
+    fontWeight: '700',
     textAlign: 'center',
     color: Colors.textPrimary,
   },
-  nextTitle: { color: Colors.primary },
+  nextTitle: { fontWeight: '800' },
   plannedTitle: { fontWeight: '400', color: Colors.textSecondary },
   stars: { ...Typography.callout, lineHeight: STARS_HEIGHT, letterSpacing: 1 },
   starOn: { color: Colors.warning },
   starOff: { color: Colors.textSecondary },
   building: { ...Typography.caption1, lineHeight: STARS_HEIGHT, color: Colors.textSecondary },
+  more: {
+    position: 'absolute',
+    right: SIDE,
+    bottom: 4,
+    ...Typography.footnote,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
 });

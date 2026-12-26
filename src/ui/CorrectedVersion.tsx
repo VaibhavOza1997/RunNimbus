@@ -3,11 +3,12 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import FocusPressable from '@/ui/FocusPressable';
+import Svg, { Path } from 'react-native-svg';
 
 import type { Challenge } from '@/core/content/types';
 import { copyText } from '@/platform/clipboard';
-import { Colors, Radius, Spacing, Typography } from '@/ui/theme';
+import Button from '@/ui/Button';
+import { Colors, Radius, Spacing, Sticker, Typography } from '@/ui/theme';
 
 export const KIND_LABELS: Record<Challenge['kind'], string> = {
   'works-but-risky': 'Works, but risky. Here is the safer version:',
@@ -36,14 +37,13 @@ export default function CorrectedVersion({ kind, lines }: CorrectedVersionProps)
           </Text>
         ))}
       </View>
-      <FocusPressable
-        role="button"
-        aria-label="Copy the corrected version"
+      <Button
+        label={copyState === 'copied' ? 'Copied' : 'Copy'}
+        accessibilityLabel="Copy the corrected version"
+        variant="secondary"
+        icon={copyState === 'copied' ? <CheckIcon /> : undefined}
         onPress={onCopy}
-        style={({ focused, pressed }) => [styles.button, (focused || pressed) && styles.focused]}
-      >
-        <Text style={styles.buttonText}>{copyState === 'copied' ? '✓ Copied' : 'Copy'}</Text>
-      </FocusPressable>
+      />
       <Text aria-live="polite" style={styles.status}>
         {copyState === 'copied'
           ? 'Copied to the clipboard.'
@@ -55,34 +55,38 @@ export default function CorrectedVersion({ kind, lines }: CorrectedVersionProps)
   );
 }
 
+function CheckIcon() {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24" aria-hidden>
+      <Path
+        d="M5 12.5l4.5 4.5L19 7"
+        stroke={Colors.ink}
+        strokeWidth={2.6}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 const styles = StyleSheet.create({
   box: {
     backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.divider,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    gap: Spacing.sm,
+    borderWidth: Sticker.border,
+    borderColor: Colors.ink,
+    borderRadius: 18,
+    boxShadow: Sticker.shadow,
+    padding: Spacing.lg,
+    gap: Spacing.md,
   },
-  kind: { ...Typography.callout, color: Colors.textPrimary, fontWeight: '600' },
+  kind: { ...Typography.callout, color: Colors.textPrimary, fontWeight: '700' },
   code: {
     backgroundColor: Colors.terminalBg,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.lg,
     padding: Spacing.md,
     gap: 2,
   },
-  line: { ...Typography.terminal, color: Colors.onDark, flexWrap: 'wrap' },
-  button: {
-    alignSelf: 'flex-start',
-    minHeight: 44,
-    minWidth: 88,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.primary,
-  },
-  focused: { outlineColor: Colors.textPrimary, outlineWidth: 2, outlineStyle: 'solid' },
-  buttonText: { ...Typography.headline, color: Colors.onPrimary },
+  line: { ...Typography.terminal, color: Colors.terminalText, flexWrap: 'wrap' },
   status: { ...Typography.footnote, color: Colors.textSecondary },
 });

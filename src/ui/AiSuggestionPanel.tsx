@@ -1,12 +1,13 @@
 // The scripted "AI suggestion" the student reviews (specs/ai-suggestion-review).
 // Looks unlike Cloudy and teaching text (dark on a light page, dashed border, monospace), always shows the
-// "may contain mistakes" label, has a generic name and offers no copy action.
+// "may contain mistakes" label, has a generic name and offers no copy action. In the Sticker Notebook it
+// keeps its dark dashed look and only takes the sticker radius and a slight tilt.
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import FocusPressable from '@/ui/FocusPressable';
 
-import { Colors, Radius, Spacing, Typography } from '@/ui/theme';
+import { Colors, Radius, Spacing, Sticker, Typography } from '@/ui/theme';
 
 export const SUGGESTION_NAME = 'Practice AI';
 export const MISTAKES_LABEL = 'May contain mistakes. Check it before you use it.';
@@ -28,7 +29,7 @@ export default function AiSuggestionPanel({
       <View style={styles.header}>
         <Text style={styles.name}>{SUGGESTION_NAME} suggests:</Text>
         <Text style={styles.label} testID="mistakes-label">
-          ⚠ {MISTAKES_LABEL}
+          {MISTAKES_LABEL}
         </Text>
       </View>
       {lines.map((text, index) => {
@@ -83,32 +84,74 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.aiBg,
     borderColor: Colors.aiBorder,
     borderStyle: 'dashed',
-    borderWidth: 2,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
+    borderWidth: 2.5,
+    borderRadius: 18,
+    paddingTop: 14,
+    paddingHorizontal: 14,
+    paddingBottom: Spacing.lg,
     gap: Spacing.xs,
+    transform: [{ rotate: '-0.6deg' }],
   },
-  header: { gap: Spacing.xs, marginBottom: Spacing.sm },
-  name: { ...Typography.subheadline, color: Colors.onDark, fontWeight: '600' },
-  label: { ...Typography.footnote, color: Colors.aiLabel },
+  header: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  name: { ...Typography.subheadline, color: Colors.onDark, fontWeight: '700' },
+  // A yellow tag, so the warning is the first thing seen on the dark panel.
+  label: {
+    ...Typography.caption1,
+    fontWeight: '800',
+    color: Colors.aiBg,
+    backgroundColor: Colors.aiLabel,
+    borderRadius: Radius.sm,
+    paddingVertical: 2,
+    paddingHorizontal: Spacing.sm,
+    overflow: 'hidden',
+  },
   line: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: Spacing.sm,
-    paddingVertical: 2,
-    paddingHorizontal: Spacing.xs,
-    borderRadius: Radius.sm,
+    gap: Spacing.md,
+    paddingVertical: 6,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: Radius.md,
   },
   // Only lines that can be tapped need the 44 px tap height.
   selectable: {
-    borderWidth: 1,
+    borderWidth: Sticker.borderThin,
     borderColor: Colors.onDarkDivider,
     minHeight: 44,
-    paddingVertical: Spacing.xs,
     alignItems: 'center',
   },
-  selected: { borderColor: Colors.aiLabel, borderWidth: 2, backgroundColor: Colors.aiSelectedBg },
-  focused: { borderColor: Colors.focusOnDark, borderWidth: 2 },
-  number: { ...Typography.terminal, color: Colors.onDarkMuted, minWidth: 20, textAlign: 'right' },
-  code: { ...Typography.terminal, color: Colors.onDark, flex: 1, flexWrap: 'wrap' },
+  selected: {
+    borderColor: Colors.aiLabel,
+    borderWidth: Sticker.borderThin,
+    backgroundColor: Colors.aiSelectedBg,
+  },
+  focused: {
+    outlineColor: Colors.focusOnDark,
+    outlineWidth: 3,
+    outlineStyle: 'solid',
+    outlineOffset: 1,
+  },
+  number: {
+    ...Typography.terminal,
+    fontSize: 15,
+    lineHeight: 22,
+    color: Colors.onDarkMuted,
+    minWidth: 16,
+    textAlign: 'right',
+  },
+  code: {
+    ...Typography.terminal,
+    fontSize: 15,
+    lineHeight: 22,
+    color: Colors.terminalText,
+    flex: 1,
+    flexWrap: 'wrap',
+  },
 });

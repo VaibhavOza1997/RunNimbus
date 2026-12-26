@@ -9,6 +9,7 @@ import { isKnownSession, isWritten, sessionTitle, track } from '@/content/catalo
 import { sessionPath, SESSIONS_ANCHOR } from '@/ui/paths';
 import PlainLink from '@/ui/PlainLink';
 import Screen, { textStyles } from '@/ui/Screen';
+import { PlainLinkButton } from '@/ui/StickerCard';
 
 export async function generateStaticParams(): Promise<{ id: string }[]> {
   return track.sessionOrder.filter(id => !isWritten(id)).map(id => ({ id }));
@@ -38,11 +39,12 @@ export default function UnwrittenSession() {
         title: sessionTitle(id),
         description: 'This RunNimbus session is still being written.',
       }}
+      tab="station"
     >
       <Text style={textStyles.body}>
         This session is still being written. Try one of the sessions that are ready.
       </Text>
-      <PlainLink href={SESSIONS_ANCHOR}>See all sessions</PlainLink>
+      <PlainLinkButton href={SESSIONS_ANCHOR}>See all sessions</PlainLinkButton>
     </Screen>
   );
 }

@@ -7,12 +7,14 @@ import Cloudy from '@/ui/Cloudy';
 import PlainLink from '@/ui/PlainLink';
 import { sessionPath, START_PATH } from '@/ui/paths';
 import Screen, { textStyles } from '@/ui/Screen';
+import { PlainLinkButton } from '@/ui/StickerCard';
 import { Spacing } from '@/ui/theme';
 
 export default function StartTrack1() {
   return (
     <Screen
       title="Learn the terminal, then containers"
+      tab="station"
       meta={{
         title: 'Learn the terminal, then containers',
         description:
@@ -35,8 +37,12 @@ export default function StartTrack1() {
       <Text style={textStyles.muted}>
         For anyone 13 or older who knows the basics of one programming language.
       </Text>
-      <PlainLink href={sessionPath(track.sessionOrder[0])}>Start session 1</PlainLink>
-      <PlainLink href="/">See all sessions</PlainLink>
+      <View style={styles.actions}>
+        <PlainLinkButton href={sessionPath(track.sessionOrder[0])}>Start session 1</PlainLinkButton>
+        <PlainLink href="/" style={styles.tap}>
+          See all sessions
+        </PlainLink>
+      </View>
     </Screen>
   );
 }
@@ -44,4 +50,6 @@ export default function StartTrack1() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   flex: { flex: 1 },
+  actions: { gap: Spacing.sm, alignItems: 'flex-start' },
+  tap: { minHeight: 44, paddingVertical: 10 },
 });

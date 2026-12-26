@@ -75,6 +75,19 @@ describe('session player', () => {
     expect(onFinish).toHaveBeenCalledTimes(1);
   });
 
+  it('judge step offers "Flag a problem" first, then "Accept it"', async () => {
+    await render(<SessionPlayer file={s2} sessionNumber={7} onFinish={jest.fn()} />);
+    expect(screen.getByText('Session 7 · Part 1 of 4: Learn')).toBeTruthy();
+    await press('Next: try it');
+    await press('Next: what can go wrong');
+    await press('Next: check a suggestion');
+    const [first, second] = screen.getAllByLabelText(
+      /^(Flag a problem with the suggestion|Accept the suggestion)$/
+    );
+    expect(first).toBe(screen.getByLabelText('Flag a problem with the suggestion'));
+    expect(second).toBe(screen.getByLabelText('Accept the suggestion'));
+  });
+
   it('accepting a risky suggestion does not pass and costs nothing', async () => {
     await render(<SessionPlayer file={s2} onFinish={jest.fn()} />);
     await throughParts();

@@ -7,7 +7,7 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { TerminalScript } from '@/core/content/types';
 import { createTerminal, run, type TerminalLine } from '@/core/terminal/terminal';
 import { keepFocusOnSubmit } from '@/ui/keepFocus';
-import { Colors, Radius, Spacing, Typography } from '@/ui/theme';
+import { Colors, Spacing, Sticker, Typography } from '@/ui/theme';
 
 export const PRACTICE_NOTE = 'Practice terminal: nothing really runs here.';
 const MAX_LINES = 200;
@@ -108,7 +108,10 @@ const styles = StyleSheet.create({
   container: {
     minHeight: 260,
     backgroundColor: Colors.terminalBg,
-    borderRadius: Radius.lg,
+    borderRadius: 18,
+    borderWidth: Sticker.border,
+    borderColor: Colors.ink,
+    boxShadow: Sticker.shadow,
     overflow: 'hidden',
   },
   output: { flex: 1, maxHeight: 320 },

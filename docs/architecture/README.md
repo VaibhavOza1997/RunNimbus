@@ -232,6 +232,11 @@ Each decision lists what we chose, what we rejected, and the system design idea 
 | D33 | Progress schema 2 adds `stars` and `caught`; bad entries are dropped one by one | Fail the whole record on any bad field | Silent loss of a corrupt entry | **Never lose a learner's progress to one bad value** |
 | D34 | Catalog holds mistake titles; only the Field Guide route may import the mistake library | Load the registry on the completion screen | Titles live in two places (a test keeps them equal) | **Pay for what you use: the completion screen loads no lesson files** |
 | D35 | Station map is hidden from screen readers and keyboard; the text session list stays the accessible route | Make each map stop a focusable link | Keyboard users do not get the drawing | **One accessible path, announced once** |
+| D36 | Home is the app: a welcome on first visit, the station for returning learners; marketing sections removed (`openspec/changes/sticker-notebook`) | Keep the landing page above the station | A returning learner sees the welcome until the page loads | **The first screen is the game** |
+| D37 | "Sticker Notebook" look on the existing tokens: ink outlines, hard shadows, graph paper, yellow and peach stickers; the practice AI panel stays dark and dashed | A new palette | Can read young; the student test decides | **One look, contrast-tested** |
+| D38 | Bottom tab bar (Station, Field Guide, You) at every width; sessions use a focus frame with a back button | Top nav on desktop, tabs on phones | Desktop users get a phone-style bar | **Same HTML before and after load** |
+| D39 | Rubik (all text) and JetBrains Mono ExtraBold (heavy titles only; code stays system monospace), self-hosted Latin subsets (56 KB) in `public/fonts` with their OFL 1.1 texts | A third-party font host | Fallback fonts look wider | **No new host in the CSP** |
+| D40 | The back button asks before leaving a session the learner has started; the session wordmark is not a link | The browser's confirm dialog | One extra tap to leave | **No lost runs by accident** |
 ---
 
 ## 6. Open design issues

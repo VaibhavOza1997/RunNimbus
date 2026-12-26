@@ -16,7 +16,12 @@ import { createProgressStore } from '@/ui/useProgress';
 
 jest.mock('expo-router', () => {
   const { Text } = require('react-native'); // eslint-disable-line @typescript-eslint/no-require-imports
-  return { Link: ({ children }: { children: React.ReactNode }) => <Text>{children}</Text> };
+  return {
+    Link: ({ children, ...props }: { children: React.ReactNode }) => (
+      <Text {...props}>{children}</Text>
+    ),
+    usePathname: () => '/',
+  };
 });
 
 const order = registry.track.sessionOrder;
@@ -55,7 +60,9 @@ describe('session complete', () => {
     await render(<SessionPage file={s03} store={store} />);
     await playS03(false);
     expect(screen.getByLabelText('3 of 3 stars')).toBeTruthy();
-    expect(screen.getByText('2 new cards in your Field Guide')).toBeTruthy();
+    expect(screen.getByText('Session 3 complete')).toBeTruthy();
+    expect(screen.getByText(s03.session.title)).toBeTruthy();
+    expect(screen.getByText('2 new stickers for your Field Guide')).toBeTruthy();
     expect(screen.getByText('chmod 777')).toBeTruthy();
     expect(screen.getByText('sudo on your own files')).toBeTruthy();
     const p = stored(kv);
@@ -75,5 +82,36 @@ describe('session complete', () => {
     expect(screen.getByLabelText('2 of 3 stars')).toBeTruthy();
     expect(screen.queryByTestId('new-field-guide-cards')).toBeNull();
     expect(stored(kv).stars['s03-users-permissions' as never]).toBe(3);
+  });
+
+  it('shows the session number while playing and "Play again" starts from part 1', async () => {
+    const { store } = setup();
+    await render(<SessionPage file={s03} store={store} />);
+    expect(screen.getByText('Session 3 · Part 1 of 4: Learn')).toBeTruthy();
+    await playS03(false);
+    await press('Play again');
+    expect(screen.getByText('Session 3 · Part 1 of 4: Learn')).toBeTruthy();
+    expect(screen.queryByTestId('session-stars')).toBeNull();
+  });
+});
+
+describe('leaving a session', () => {
+  it('leaves straight away before the first answer, and asks once the learner has started', async () => {
+    const { store } = setup();
+    await render(<SessionPage file={s03} store={store} />);
+    // Nothing to lose yet: the back control is a plain link (no button role), no prompt.
+    expect(screen.getByLabelText('Back to the station').props.role).toBeUndefined();
+    expect(screen.queryByTestId('leave-confirm')).toBeNull();
+
+    await press('Next: try it');
+    expect(screen.getByLabelText('Back to the station').props.role).toBe('button');
+    await press('Back to the station');
+    expect(screen.getByText(/not saved until you finish/)).toBeTruthy();
+    expect(screen.getByText('Leave session')).toBeTruthy();
+
+    await press('Keep playing');
+    expect(screen.queryByTestId('leave-confirm')).toBeNull();
+    // Still on the same part.
+    expect(screen.getByText(/Part 2 of 4/)).toBeTruthy();
   });
 });

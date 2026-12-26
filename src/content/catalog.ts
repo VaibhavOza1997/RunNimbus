@@ -36,16 +36,26 @@ export const PLANNED_TITLES: Record<string, string> = {
  * Every mistake in the course: its short name and the session where you meet it. Used by the Field Guide
  * and the completion screen; tests check it against the mistake library and the sessions.
  */
-export const MISTAKES: Record<string, { title: string; sessionId: SessionId }> = {
-  'm-rm-stray-space': { title: 'A stray space in rm', sessionId: 's02-files' as SessionId },
-  'm-chmod-777': { title: 'chmod 777', sessionId: 's03-users-permissions' as SessionId },
+export const MISTAKES: Record<string, { title: string; sessionId: SessionId; category: string }> = {
+  'm-rm-stray-space': {
+    title: 'A stray space in rm',
+    sessionId: 's02-files' as SessionId,
+    category: 'destructive-command',
+  },
+  'm-chmod-777': {
+    title: 'chmod 777',
+    sessionId: 's03-users-permissions' as SessionId,
+    category: 'least-privilege',
+  },
   'm-sudo-own-files': {
     title: 'sudo on your own files',
     sessionId: 's03-users-permissions' as SessionId,
+    category: 'least-privilege',
   },
   'm-secret-in-history': {
     title: 'A secret in your shell history',
     sessionId: 's04-env-history' as SessionId,
+    category: 'secrets',
   },
 };
 
