@@ -4,12 +4,24 @@ import React from 'react';
 import { exportCode } from '@/core/progress/code';
 import { emptyProgress, PROGRESS_KEY, serialise } from '@/core/progress/progress';
 import { memoryStore } from '@/platform/storage';
-import { CONTENT_VERSION, registry } from '@/content';
+import { CONTENT_VERSION, registry, sessionTitle } from '@/content';
 import { SHARE_TEXT } from '@/ui/paths';
 import { createProgressStore } from '@/ui/useProgress';
 
 import DoneTrack1 from '@/app/done/track-1';
-import TrackMap, { CORRUPT_MESSAGE, nextSession } from '@/app/index';
+import TrackMap, {
+  CORRUPT_MESSAGE,
+  FAQ,
+  HEADLINE,
+  HOME_META,
+  nextSession,
+  readyCount,
+  statusLine,
+  STEPS,
+} from '@/app/index';
+import { PART_NAMES } from '@/ui/SessionPlayer';
+import { pageTitle } from '@/ui/Screen';
+import { exampleChallenge } from '@/ui/SpotTheRisk';
 import Settings, { DEVICE_NOTICE, IMPORT_ERRORS } from '@/app/settings';
 
 jest.mock('expo-router', () => {
@@ -36,7 +48,12 @@ describe('track map', () => {
     await render(<TrackMap store={store} />);
     expect(screen.queryByText(CORRUPT_MESSAGE)).toBeNull();
     expect(screen.queryByText(/streak|missed|days|since/i)).toBeNull();
-    expect(screen.getByText(`0 of ${order.length} sessions finished`)).toBeTruthy();
+    expect(screen.queryByTestId('continue-bar')).toBeNull();
+    expect(screen.getByText(HEADLINE)).toBeTruthy();
+    expect(screen.getByText('Start session 1')).toBeTruthy();
+    expect(screen.getByTestId('status-line')).toHaveTextContent(
+      statusLine(readyCount(order), order.length)
+    );
   });
 
   it('highlights the next unfinished written session with a neutral greeting', async () => {
@@ -49,6 +66,80 @@ describe('track map', () => {
     await render(<TrackMap store={store} />);
     expect(screen.getByTestId('next-session')).toHaveTextContent(/2\. Files and folders/);
     expect(screen.getByText('Welcome back. Next up: Files and folders.')).toBeTruthy();
+    expect(screen.getByTestId('continue-bar')).toHaveTextContent(/Continue/);
+    expect(screen.getByText('Start from session 1')).toBeTruthy();
+  });
+});
+
+describe('home page content (spec site-presentation)', () => {
+  it('names the four session parts exactly as the session player does', () => {
+    expect(STEPS.map(step => step.name)).toEqual(Object.values(PART_NAMES));
+  });
+
+  it('gives every unwritten session a working title', () => {
+    for (const id of order) expect(sessionTitle(id)).not.toBe('Still being written');
+  });
+
+  it('says honestly how many sessions are ready', () => {
+    expect(statusLine(4, 13)).toBe('4 of 13 sessions are ready. The rest are still being written.');
+    expect(statusLine(13, 13)).toBe('All 13 sessions are ready.');
+    expect(readyCount(order)).toBeLessThanOrEqual(order.length);
+  });
+
+  it('makes no invented claims: no metrics, testimonials, prices, urgency or AI brand names', async () => {
+    const { store } = storeWith();
+    await render(<TrackMap store={store} />);
+    const words: string[] = [];
+    const collect = (node: unknown): void => {
+      if (typeof node === 'string') words.push(node);
+      else if (Array.isArray(node)) node.forEach(collect);
+      else if (node && typeof node === 'object' && 'children' in node)
+        collect((node as { children: unknown }).children);
+    };
+    collect(screen.toJSON());
+    const text = words.join(' ');
+    expect(text).toMatch(/Learn the terminal/);
+    const banned =
+      /\d+\s*%|\$\s*\d|students? (love|trust)|\d[\d,]*\+? (users|students|learners)|\brated\b|testimonial|limited time|hurry|only today|chatgpt|claude|gemini|copilot|openai|anthropic/i;
+    expect(text).not.toMatch(banned);
+    expect(FAQ.map(item => item.a).join(' ')).not.toMatch(banned);
+    expect(HOME_META.description).not.toMatch(banned);
+  });
+
+  it('shows a real flawed suggestion and reveals the answer only when asked', async () => {
+    const example = exampleChallenge();
+    expect(example?.faultyLine).toBe(2);
+    expect(example?.lines.join('\n')).toMatch(/chmod 777/);
+    const { store } = storeWith();
+    await render(<TrackMap store={store} />);
+    expect(screen.queryByTestId('spot-the-risk-answer')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Show the answer for this suggestion'));
+    expect(screen.getByTestId('spot-the-risk-answer')).toHaveTextContent(/Line 2 is the risk/);
+  });
+
+  it('lets the visitor tap a line, then tells them if it was the risky one', async () => {
+    const { store } = storeWith();
+    await render(<TrackMap store={store} />);
+    await fireEvent.press(screen.getByLabelText(/^Line 1:/));
+    expect(screen.getByTestId('spot-the-risk-answer')).toHaveTextContent(
+      /Not that one\. Line 2 is the risk/
+    );
+    await fireEvent.press(screen.getByLabelText(/^Line 2:/));
+    expect(screen.getByTestId('spot-the-risk-answer')).toHaveTextContent(/Yes, line 2 is the risk/);
+  });
+
+  it('lists written sessions, folds the rest into one line, and says "Start here" on a first visit', async () => {
+    const { store } = storeWith();
+    await render(<TrackMap store={store} />);
+    expect(screen.getByTestId('next-session')).toHaveTextContent(/Start here/);
+    expect(screen.getByTestId('coming-next')).toHaveTextContent(
+      /Coming next, sessions 5 to 13: .*Images and containers/
+    );
+  });
+
+  it('builds page titles with the site name', () => {
+    expect(pageTitle(HOME_META)).toBe('RunNimbus: learn the terminal, then check the AI');
+    expect(pageTitle({ title: 'Privacy' })).toBe('Privacy · RunNimbus');
   });
 });
 

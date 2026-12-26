@@ -58,7 +58,7 @@ export default function TypedAnswer({
         {...keepFocusOnSubmit}
         aria-label={label}
         placeholder="Type the fixed command"
-        placeholderTextColor={Colors.textTertiary}
+        placeholderTextColor={Colors.onDarkMuted}
         autoCorrect={false}
         autoCapitalize="none"
         autoComplete="off"
@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   input: {
     ...Typography.terminal,
     fontSize: 16,
-    color: Colors.textPrimary,
+    color: Colors.onDark,
     backgroundColor: Colors.terminalBg,
     borderRadius: Radius.sm,
     borderWidth: 1,
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     minHeight: 48,
   },
-  warning: { ...Typography.footnote, color: '#FFD580' },
+  warning: { ...Typography.footnote, color: Colors.warning },
   actions: { flexDirection: 'row', gap: Spacing.md, justifyContent: 'flex-end' },
   primary: {
     minHeight: 44,
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  primaryText: { ...Typography.headline, color: '#FFFFFF' },
+  primaryText: { ...Typography.headline, color: Colors.onPrimary },
   secondary: {
     minHeight: 44,
     minWidth: 88,

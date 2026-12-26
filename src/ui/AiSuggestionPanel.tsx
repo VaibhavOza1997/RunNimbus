@@ -1,5 +1,5 @@
 // The scripted "AI suggestion" the student reviews (specs/ai-suggestion-review).
-// Looks unlike Cloudy and teaching text (dark, dashed border, monospace), always shows the
+// Looks unlike Cloudy and teaching text (dark on a light page, dashed border, monospace), always shows the
 // "may contain mistakes" label, has a generic name and offers no copy action.
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -80,29 +80,35 @@ export default function AiSuggestionPanel({
 
 const styles = StyleSheet.create({
   panel: {
-    backgroundColor: '#161B2E',
-    borderColor: '#7B8CDE',
+    backgroundColor: Colors.aiBg,
+    borderColor: Colors.aiBorder,
     borderStyle: 'dashed',
     borderWidth: 2,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     padding: Spacing.md,
     gap: Spacing.xs,
   },
   header: { gap: Spacing.xs, marginBottom: Spacing.sm },
-  name: { ...Typography.subheadline, color: Colors.textSecondary, fontWeight: '600' },
-  label: { ...Typography.footnote, color: '#FFD580' },
+  name: { ...Typography.subheadline, color: Colors.onDark, fontWeight: '600' },
+  label: { ...Typography.footnote, color: Colors.aiLabel },
   line: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: Spacing.sm,
-    minHeight: 44,
-    paddingVertical: Spacing.xs,
+    paddingVertical: 2,
     paddingHorizontal: Spacing.xs,
     borderRadius: Radius.sm,
   },
-  selectable: { borderWidth: 1, borderColor: Colors.border },
-  selected: { borderColor: '#FFD580', borderWidth: 2, backgroundColor: '#2A2440' },
-  focused: { borderColor: Colors.primary, borderWidth: 2 },
-  number: { ...Typography.terminal, color: Colors.textTertiary, minWidth: 20, textAlign: 'right' },
-  code: { ...Typography.terminal, color: Colors.textPrimary, flex: 1, flexWrap: 'wrap' },
+  // Only lines that can be tapped need the 44 px tap height.
+  selectable: {
+    borderWidth: 1,
+    borderColor: Colors.onDarkDivider,
+    minHeight: 44,
+    paddingVertical: Spacing.xs,
+    alignItems: 'center',
+  },
+  selected: { borderColor: Colors.aiLabel, borderWidth: 2, backgroundColor: Colors.aiSelectedBg },
+  focused: { borderColor: Colors.focusOnDark, borderWidth: 2 },
+  number: { ...Typography.terminal, color: Colors.onDarkMuted, minWidth: 20, textAlign: 'right' },
+  code: { ...Typography.terminal, color: Colors.onDark, flex: 1, flexWrap: 'wrap' },
 });

@@ -211,6 +211,10 @@ Each decision lists what we chose, what we rejected, and the system design idea 
 | D22 | CI uses pinned action commit hashes, a read-only token, no secrets and no deploy step | Version tags such as `@v7`; deploy from CI | Hash updates are manual | **Supply-chain security: a tag can be moved to malicious code, a commit hash cannot** |
 | D23 | Practice terminal is a pretend file system plus outputs recorded on a real machine | Run commands in a sandbox (WebContainer or a server) | Only scripted commands give real output | **Least capability: nothing the student types can ever run** |
 | D24 | Pages send `Cache-Control: … no-transform` | Find and turn off each Cloudflare feature that rewrites HTML | Relies on Cloudflare honouring a web standard | **Defence in depth: the CSP already blocked the injected analytics beacon; `no-transform` stops it being inserted at all** |
+| D25 | Light "sky and ink" theme: off-white page, ink text, one sky blue, dark code blocks with their own text colours | Refined dark theme; follow device light/dark | Every screen restyled; dark blocks need separate tokens | **Accessibility as a test: every colour pair is checked for WCAG AA contrast in `contrast.test.ts`** |
+| D26 | One home page at `/` that explains the product, then lists the sessions; Continue first for returning learners | Separate landing page, list moved to `/track/1` | A longer home page | **Stable URLs: links already shared keep working** |
+| D27 | Page titles and preview tags as React 19 `<title>`/`<meta>`, checked by `postexport.mjs` | `expo-router/head` (its tags did not reach the export) | One check per build | **Verify the artifact, not the source: the build reads the exported HTML** |
+| D28 | Home page example is a real flawed suggestion read from session 3, answer shown only on request | A copied or invented example | Tied to one challenge ID (a test fails if it changes) | **Single source of truth: marketing copy cannot drift from the course** |
 ---
 
 ## 6. Open design issues

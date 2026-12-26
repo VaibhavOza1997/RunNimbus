@@ -27,7 +27,7 @@ const styles = StyleSheet.create({
   // `wordBreak` lets long tokens without spaces (image names, paths) wrap on the web.
   line: {
     ...Typography.terminal,
-    color: Colors.textPrimary,
+    color: Colors.onDark,
     flexWrap: 'wrap',
     wordBreak: 'break-all',
   } as never,

@@ -20,7 +20,10 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function Privacy() {
   return (
-    <Screen title="Privacy">
+    <Screen
+      title="Privacy"
+      meta={{ title: 'Privacy', description: 'RunNimbus collects nothing: no accounts, no ads, no tracking. Your progress stays in your browser.' }}
+    >
       <Text style={textStyles.body}>
         RunNimbus is a free learning site for people aged 13 and older.
       </Text>
@@ -53,7 +56,7 @@ export default function Privacy() {
         </Text>
         <PlainLink href={ISSUES_URL}>RunNimbus issue tracker on GitHub</PlainLink>
       </Section>
-      <AppLink href="/">Back to the track map</AppLink>
+      <AppLink href="/">Back to the home page</AppLink>
     </Screen>
   );
 }

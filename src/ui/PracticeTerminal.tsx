@@ -91,7 +91,7 @@ export default function PracticeTerminal({ script, onCommand }: PracticeTerminal
           {...keepFocusOnSubmit}
           aria-label="Practice terminal command"
           placeholder="type a command, or help"
-          placeholderTextColor={Colors.textTertiary}
+          placeholderTextColor={Colors.onDarkMuted}
           returnKeyType="send"
           autoCorrect={false}
           autoCapitalize="none"
@@ -108,22 +108,22 @@ const styles = StyleSheet.create({
   container: {
     minHeight: 260,
     backgroundColor: Colors.terminalBg,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     overflow: 'hidden',
   },
   output: { flex: 1, maxHeight: 320 },
   outputContent: { padding: Spacing.md, paddingBottom: Spacing.sm },
   line: { ...Typography.terminal, color: Colors.terminalText, marginBottom: 2, flexWrap: 'wrap' },
-  error: { color: '#FF8A80' },
-  note: { color: Colors.textSecondary },
-  prompt: { ...Typography.terminal, color: Colors.terminalText, opacity: 0.7 },
+  error: { color: Colors.terminalError },
+  note: { color: Colors.onDarkMuted },
+  prompt: { ...Typography.terminal, color: Colors.terminalPrompt },
   practiceNote: {
     ...Typography.footnote,
-    color: Colors.textSecondary,
+    color: Colors.onDarkMuted,
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.border,
+    borderTopColor: Colors.onDarkDivider,
   },
   inputRow: {
     flexDirection: 'row',

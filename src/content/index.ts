@@ -35,7 +35,20 @@ export function isKnownSession(id: string): id is SessionId {
   return (registry.track.sessionOrder as string[]).includes(id);
 }
 
-/** Title for the track map: the written title, or a placeholder for sessions not written yet. */
+/** Working titles for sessions not written yet, so the home page shows what Track 1 will cover. */
+export const PLANNED_TITLES: Record<string, string> = {
+  's05-install-pipes': 'Installing tools and pipes',
+  's06-localhost-ports': 'Localhost and ports',
+  's07-images-containers': 'Images and containers',
+  's08-run-tags': 'Running containers and tags',
+  's09-publish-ports': 'Publishing ports',
+  's10-config-secrets': 'Config and secrets',
+  's11-dockerfile': 'Your first Dockerfile',
+  's12-non-root-user': 'Running as a non-root user',
+  's13-capstone': 'Capstone: put it all together',
+};
+
+/** The written title, or the working title for a session not written yet. */
 export function sessionTitle(id: SessionId): string {
-  return byId.get(id)?.session.title ?? 'Coming soon';
+  return byId.get(id)?.session.title ?? PLANNED_TITLES[id] ?? 'Still being written';
 }

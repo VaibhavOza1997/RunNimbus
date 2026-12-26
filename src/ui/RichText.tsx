@@ -34,6 +34,8 @@ const styles = StyleSheet.create({
   code: {
     fontFamily: Typography.terminal.fontFamily,
     backgroundColor: Colors.surfaceElevated,
-    color: '#E6EDF3',
+    color: Colors.textPrimary,
+    borderRadius: 4,
+    paddingHorizontal: 3,
   },
 });

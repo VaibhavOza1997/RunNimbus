@@ -16,6 +16,7 @@ import Animated, {
 import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
 
 import { useReducedMotion } from '@/ui/motion';
+import { Colors } from '@/ui/theme';
 
 export type CloudyMood = 'idle' | 'happy' | 'lookTogether' | 'celebrating';
 export const CLOUDY_MOODS: readonly CloudyMood[] = ['idle', 'happy', 'lookTogether', 'celebrating'];
@@ -26,8 +27,9 @@ export interface CloudyProps {
   color?: string;
 }
 
-const DEFAULT_COLOR = '#F0F4FF';
-const INK = '#1C1C1E';
+// Artwork colours: a white cloud on a sky-soft disc so it shows on the light page (design.md D25).
+const DEFAULT_COLOR = '#FFFFFF';
+const INK = Colors.textPrimary;
 /** The still tilt used for "let's look together", in degrees. */
 const LOOK_TILT = -8;
 
@@ -94,7 +96,14 @@ export default function Cloudy({ mood = 'idle', size = 120, color = DEFAULT_COLO
       testID={`cloudy-${mood}`}
       aria-hidden
       importantForAccessibility="no-hide-descendants"
-      style={{ width: size, height: size, alignItems: 'center', justifyContent: 'flex-end' }}
+      style={{
+        width: size,
+        height: size,
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        borderRadius: size / 2,
+        backgroundColor: Colors.primarySoft,
+      }}
     >
       <Animated.View style={animatedStyle}>
         <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>

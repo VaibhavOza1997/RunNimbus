@@ -24,13 +24,13 @@ import { textStyles } from '@/ui/Screen';
 import { Colors, Spacing } from '@/ui/theme';
 import TypedAnswer from '@/ui/TypedAnswer';
 
-const PART_NAMES = {
+export const PART_NAMES = {
   teach: 'Learn',
   practice: 'Try it',
   consequence: 'What can go wrong',
   challenge: 'Check the suggestion',
 } as const;
-const PART_NUMBER = { teach: 1, practice: 2, consequence: 3, challenge: 4 } as const;
+export const PART_NUMBER = { teach: 1, practice: 2, consequence: 3, challenge: 4 } as const;
 
 export interface SessionPlayerProps {
   file: SessionFile;

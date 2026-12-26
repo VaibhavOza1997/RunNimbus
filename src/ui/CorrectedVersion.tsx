@@ -58,7 +58,9 @@ export default function CorrectedVersion({ kind, lines }: CorrectedVersionProps)
 const styles = StyleSheet.create({
   box: {
     backgroundColor: Colors.surface,
-    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.divider,
+    borderRadius: Radius.lg,
     padding: Spacing.md,
     gap: Spacing.sm,
   },
@@ -69,7 +71,7 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     gap: 2,
   },
-  line: { ...Typography.terminal, color: Colors.textPrimary, flexWrap: 'wrap' },
+  line: { ...Typography.terminal, color: Colors.onDark, flexWrap: 'wrap' },
   button: {
     alignSelf: 'flex-start',
     minHeight: 44,
@@ -81,6 +83,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   focused: { outlineColor: Colors.textPrimary, outlineWidth: 2, outlineStyle: 'solid' },
-  buttonText: { ...Typography.headline, color: '#FFFFFF' },
+  buttonText: { ...Typography.headline, color: Colors.onPrimary },
   status: { ...Typography.footnote, color: Colors.textSecondary },
 });

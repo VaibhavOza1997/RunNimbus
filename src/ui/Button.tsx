@@ -50,10 +50,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   primary: { backgroundColor: Colors.primary },
-  secondary: { borderWidth: 1, borderColor: Colors.border },
-  danger: { backgroundColor: '#C62828' },
+  secondary: { borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface },
+  danger: { backgroundColor: Colors.danger },
   disabled: { opacity: 0.5 },
   focused: { outlineColor: Colors.textPrimary, outlineWidth: 2, outlineStyle: 'solid' },
-  text: { ...Typography.headline, color: '#FFFFFF' },
+  text: { ...Typography.headline, color: Colors.onPrimary },
   secondaryText: { color: Colors.textPrimary },
 });

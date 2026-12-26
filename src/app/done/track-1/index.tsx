@@ -9,7 +9,7 @@ import { registry } from '@/content';
 import Button from '@/ui/Button';
 import Cloudy from '@/ui/Cloudy';
 import PlainLink from '@/ui/PlainLink';
-import { SHARE_TEXT } from '@/ui/paths';
+import { SHARE_TEXT, SESSIONS_ANCHOR } from '@/ui/paths';
 import Screen, { textStyles } from '@/ui/Screen';
 import { Colors, Radius, Spacing } from '@/ui/theme';
 import { useProgress, type ProgressStore } from '@/ui/useProgress';
@@ -33,7 +33,10 @@ export default function DoneTrack1({ store }: { store?: ProgressStore }) {
   };
 
   return (
-    <Screen title="Track 1 complete">
+    <Screen
+      title="Track 1 complete"
+      meta={{ title: 'Track 1 complete', description: 'You finished Track 1 of RunNimbus: terminal to first container.' }}
+    >
       <View style={styles.row}>
         <Cloudy mood="celebrating" size={110} />
         <Text style={[textStyles.body, styles.flex]}>
@@ -75,7 +78,7 @@ export default function DoneTrack1({ store }: { store?: ProgressStore }) {
           {shareMessage}
         </Text>
       </View>
-      <PlainLink href="/">Back to the track map</PlainLink>
+      <PlainLink href={SESSIONS_ANCHOR}>See all sessions</PlainLink>
     </Screen>
   );
 }

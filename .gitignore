@@ -62,3 +62,6 @@ concepts_brief.md
 # Wrangler local state (task 10.3)
 .wrangler/
 .dev.vars*
+
+# Local marketing context written by Claude Code skills (product-marketing). Never commit: repo is public.
+.agents/

@@ -9,10 +9,11 @@ import { fullPageLoad } from '@/platform/navigation';
 import { findSession, isKnownSession, registry, sessionTitle } from '@/content';
 import AppLink from '@/ui/AppLink';
 import Cloudy from '@/ui/Cloudy';
+import PlainLink from '@/ui/PlainLink';
 import Screen, { textStyles } from '@/ui/Screen';
 import SessionPlayer from '@/ui/SessionPlayer';
 import { Spacing } from '@/ui/theme';
-import { DONE_PATH, sessionPath } from '@/ui/paths';
+import { DONE_PATH, sessionPath, SESSIONS_ANCHOR } from '@/ui/paths';
 import { useProgress } from '@/ui/useProgress';
 
 export async function generateStaticParams(): Promise<{ id: string }[]> {
@@ -28,9 +29,9 @@ export default function SessionRoute() {
 
   if (!id || !isKnownSession(id)) {
     return (
-      <Screen title="Session not found">
+      <Screen title="Session not found" meta={{ title: 'Session not found' }}>
         <Text style={textStyles.body}>There is no session with that name.</Text>
-        <AppLink href="/">Go to the track map</AppLink>
+        <PlainLink href={SESSIONS_ANCHOR}>See all sessions</PlainLink>
       </Screen>
     );
   }
@@ -38,11 +39,14 @@ export default function SessionRoute() {
   const file = findSession(id);
   if (!file) {
     return (
-      <Screen title={sessionTitle(id)}>
+      <Screen
+        title={sessionTitle(id)}
+        meta={{ title: sessionTitle(id), description: 'This RunNimbus session is still being written.' }}
+      >
         <Text style={textStyles.body}>
-          This session is still being written. Try one of the sessions on the track map.
+          This session is still being written. Try one of the sessions that are ready.
         </Text>
-        <AppLink href="/">Go to the track map</AppLink>
+        <PlainLink href={SESSIONS_ANCHOR}>See all sessions</PlainLink>
       </Screen>
     );
   }
@@ -63,7 +67,7 @@ export default function SessionRoute() {
         sessionId !== id && !progress?.completed.includes(sessionId) && findSession(sessionId)
     );
     return (
-      <Screen title="Session complete">
+      <Screen title="Session complete" meta={{ title: `${file.session.title}: complete` }}>
         <View style={styles.row}>
           <Cloudy mood="celebrating" size={96} />
           <Text style={[textStyles.body, styles.flex]}>
@@ -73,13 +77,19 @@ export default function SessionRoute() {
         {nextId ? (
           <AppLink href={sessionPath(nextId) as Href}>Next: {sessionTitle(nextId)}</AppLink>
         ) : null}
-        <AppLink href="/">Back to the track map</AppLink>
+        <PlainLink href={SESSIONS_ANCHOR}>See all sessions</PlainLink>
       </Screen>
     );
   }
 
   return (
-    <Screen title={file.session.title}>
+    <Screen
+      title={file.session.title}
+      meta={{
+        title: file.session.title,
+        description: `RunNimbus Track 1, session ${order.indexOf(file.session.id) + 1}: ${file.session.title}. Learn the idea, try it in a practice terminal, then check a practice AI suggestion.`,
+      }}
+    >
       <SessionPlayer file={file} onFinish={onFinish} />
     </Screen>
   );

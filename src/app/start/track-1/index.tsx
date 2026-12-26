@@ -5,13 +5,21 @@ import { StyleSheet, Text, View } from 'react-native';
 import { registry } from '@/content';
 import Cloudy from '@/ui/Cloudy';
 import PlainLink from '@/ui/PlainLink';
-import { sessionPath } from '@/ui/paths';
+import { sessionPath, START_PATH } from '@/ui/paths';
 import Screen, { textStyles } from '@/ui/Screen';
 import { Spacing } from '@/ui/theme';
 
 export default function StartTrack1() {
   return (
-    <Screen title="Learn the terminal, then containers">
+    <Screen
+      title="Learn the terminal, then containers"
+      meta={{
+        title: 'Learn the terminal, then containers',
+        description:
+          'A friend shared RunNimbus with you: free, short sessions on the terminal and containers. Learn an idea, try it, then check a practice AI suggestion. No sign-up.',
+        share: { path: START_PATH },
+      }}
+    >
       <View style={styles.row}>
         <Cloudy mood="happy" size={96} />
         <Text style={[textStyles.body, styles.flex]}>

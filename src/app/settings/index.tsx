@@ -7,8 +7,9 @@ import { exportCode, importCode } from '@/core/progress/code';
 import { emptyProgress } from '@/core/progress/progress';
 import { copyText } from '@/platform/clipboard';
 import { CONTENT_VERSION, registry } from '@/content';
-import AppLink from '@/ui/AppLink';
 import Button from '@/ui/Button';
+import { SESSIONS_ANCHOR } from '@/ui/paths';
+import PlainLink from '@/ui/PlainLink';
 import Screen, { textStyles } from '@/ui/Screen';
 import { Colors, Radius, Spacing, Typography } from '@/ui/theme';
 import { useProgress, type ProgressStore } from '@/ui/useProgress';
@@ -44,7 +45,10 @@ export default function Settings({ store }: { store?: ProgressStore }) {
   };
 
   return (
-    <Screen title="Settings">
+    <Screen
+      title="Settings"
+      meta={{ title: 'Settings', description: 'Save or restore your RunNimbus progress with a progress code, or reset it.' }}
+    >
       <Text style={textStyles.body}>{DEVICE_NOTICE}</Text>
 
       <Text role="heading" aria-level={2} style={textStyles.heading}>
@@ -72,7 +76,7 @@ export default function Settings({ store }: { store?: ProgressStore }) {
         onChangeText={setCodeInput}
         aria-label="Progress code to load"
         placeholder="RN1...."
-        placeholderTextColor={Colors.textTertiary}
+        placeholderTextColor={Colors.onDarkMuted}
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="off"
@@ -115,7 +119,7 @@ export default function Settings({ store }: { store?: ProgressStore }) {
       <Text aria-live="polite" style={textStyles.body} testID="settings-message">
         {message}
       </Text>
-      <AppLink href="/">Back to the track map</AppLink>
+      <PlainLink href={SESSIONS_ANCHOR}>See all sessions</PlainLink>
     </Screen>
   );
 }
@@ -124,7 +128,7 @@ const styles = StyleSheet.create({
   code: {
     ...Typography.terminal,
     fontSize: 14,
-    color: Colors.textPrimary,
+    color: Colors.onDark,
     backgroundColor: Colors.terminalBg,
     padding: Spacing.md,
     borderRadius: Radius.sm,
@@ -133,7 +137,7 @@ const styles = StyleSheet.create({
   input: {
     ...Typography.terminal,
     fontSize: 16,
-    color: Colors.textPrimary,
+    color: Colors.onDark,
     backgroundColor: Colors.terminalBg,
     borderRadius: Radius.sm,
     borderWidth: 1,

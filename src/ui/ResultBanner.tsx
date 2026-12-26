@@ -47,6 +47,8 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     gap: Spacing.xs,
     backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.divider,
   },
   right: { borderLeftColor: Colors.success },
   wrong: { borderLeftColor: Colors.warning },
