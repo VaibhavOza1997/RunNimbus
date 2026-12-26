@@ -210,6 +210,7 @@ Each decision lists what we chose, what we rejected, and the system design idea 
 | D21 | Build fails unless the CSP lists the hash of Expo's inline script | Check the hash by hand once | A few lines in the post-export script | **Shift-left security: an upgrade that changes the script breaks the build, not the live site** |
 | D22 | CI uses pinned action commit hashes, a read-only token, no secrets and no deploy step | Version tags such as `@v7`; deploy from CI | Hash updates are manual | **Supply-chain security: a tag can be moved to malicious code, a commit hash cannot** |
 | D23 | Practice terminal is a pretend file system plus outputs recorded on a real machine | Run commands in a sandbox (WebContainer or a server) | Only scripted commands give real output | **Least capability: nothing the student types can ever run** |
+| D24 | Pages send `Cache-Control: … no-transform` | Find and turn off each Cloudflare feature that rewrites HTML | Relies on Cloudflare honouring a web standard | **Defence in depth: the CSP already blocked the injected analytics beacon; `no-transform` stops it being inserted at all** |
 ---
 
 ## 6. Open design issues
@@ -219,6 +220,9 @@ Each decision lists what we chose, what we rejected, and the system design idea 
 - ~~Completion counting.~~ **Fixed in review:** an in-app link sends no request, so the edge would count nothing. The completion page is now reached by a full page load. **Concept: in a single-page app the server only sees the first page.**
 - ~~Inline scripts vs. CSP.~~ **Resolved 2026-12-25:** the export has exactly one inline script, allowed by its SHA-256 hash. `scripts/postexport.mjs` fails the build if any other inline script appears or the hash is missing from `_headers`. Under `wrangler dev`, every route showed zero CSP violations, and a planted inline script was blocked. **Concept: allow-list by content hash, never by "anything inline".**
 - ~~DNSSEC.~~ **Done 2026-12-25:** enabled at the owner's request; the DS record is published at `.dev` and resolvers return authenticated answers. **Concept: a chain of trust from the root zone down to your domain.**
+- **Scanned within minutes of launch (2026-12-25).** In the first hour, about 78 automated requests from roughly 10 IP addresses looked for `/.env`, `/config.json`, `/api/config`, AI instruction files (`/CLAUDE.md`, `/AGENTS.md`, `/.github/copilot-instructions.md`) and crypto files (`/.well-known/solana.txt`). All got 404 from Cloudflare's cache. **Concepts: Certificate Transparency** (every new HTTPS certificate is published, and scanners watch the logs), **and attack surface** (a static site has no secrets, server or database for a scan to find).
+- **Mail spoofing closed.** `v=spf1 -all` and a DMARC `p=reject` record say the domain sends no mail, so mail servers reject forged `@runnimbus.dev` email. **Concept: SPF and DMARC.**
+- **`main` protected on GitHub.** Merging needs a pull request with green CI; force-pushes and branch deletion are blocked. CI has no deploy rights. **Concept: separating "who can change code" from "who can release it".**
 - **Base image for the `USER` session** must be verified to run as non-root on a real machine.
 
 ---
