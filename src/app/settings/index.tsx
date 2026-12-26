@@ -6,7 +6,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { exportCode, importCode } from '@/core/progress/code';
 import { emptyProgress } from '@/core/progress/progress';
 import { copyText } from '@/platform/clipboard';
-import { CONTENT_VERSION, registry } from '@/content';
+import { CONTENT_VERSION, track } from '@/content/catalog';
 import Button from '@/ui/Button';
 import { SESSIONS_ANCHOR } from '@/ui/paths';
 import PlainLink from '@/ui/PlainLink';
@@ -31,7 +31,7 @@ export default function Settings({ store }: { store?: ProgressStore }) {
   const code = progress ? exportCode(progress) : '';
 
   const onImport = () => {
-    const result = importCode(codeInput, registry.track.sessionOrder, CONTENT_VERSION);
+    const result = importCode(codeInput, track.sessionOrder, CONTENT_VERSION);
     if (!result.ok) return setMessage(IMPORT_ERRORS[result.reason]);
     save(result.progress);
     setCodeInput('');

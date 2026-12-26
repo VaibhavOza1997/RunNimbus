@@ -41,7 +41,15 @@ const coreBoundary = {
             message: 'src/core must not reach UI, platform or route code by relative path.',
           },
           {
-            group: ['react', 'react/**', 'react-native', 'react-native/**', 'expo-*', 'expo-*/**', 'expo'],
+            group: [
+              'react',
+              'react/**',
+              'react-native',
+              'react-native/**',
+              'expo-*',
+              'expo-*/**',
+              'expo',
+            ],
             message: 'src/core is plain TypeScript: no React, React Native or Expo imports.',
           },
         ],
@@ -64,10 +72,46 @@ const storageBoundary = {
   },
 };
 
+// Lesson text ships only with its own page (openspec/changes/scale-foundations, D29). Pages and components
+// use the small catalog; only a session's route file imports that session's content file.
+const contentMessage =
+  'Import @/content/catalog (or @/content/examples). Only a session route file may import its own session content.';
+// Matches the registry or a session/library file by alias or relative path ("../content", "./tracks/...").
+const REGISTRY = '^(@/|(\\.{1,2}/)+)(.*/)?content(/index)?$';
+const LESSONS = '^(@/|(\\.{1,2}/)+)(.*/)?content/(tracks|concepts|mistakes)(/.*)?$';
+const contentBoundary = {
+  files: ['src/app/**', 'src/ui/**'],
+  ignores: ['src/app/track/1/session/s[0-9]*.tsx', '**/*.test.{ts,tsx}'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          { regex: REGISTRY, message: contentMessage },
+          { regex: LESSONS, message: contentMessage },
+        ],
+      },
+    ],
+  },
+};
+
+// A session route file may import its own session file, but never the whole registry.
+const sessionRouteBoundary = {
+  files: ['src/app/track/1/session/s[0-9]*.tsx'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      { patterns: [{ regex: REGISTRY, message: contentMessage }] },
+    ],
+  },
+};
+
 module.exports = defineConfig([
   withResolver,
   prettierConfig,
   coreBoundary,
   storageBoundary,
+  contentBoundary,
+  sessionRouteBoundary,
   { ignores: ['dist/*', '.expo/*'] },
 ]);

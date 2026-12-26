@@ -2,17 +2,9 @@
 // Moods follow events (specs/guide-character): there is deliberately no worried or sad mood.
 // After a wrong answer Cloudy shows "lookTogether": a curious tilt with eyes turned to the work.
 // Only `idle` loops; with reduced motion on, every mood is a still pose.
-import React, { useEffect } from 'react';
-import { View } from 'react-native';
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
+// Animated with React Native's built-in Animated API so no animation library ships to the browser.
+import React, { useEffect, useMemo, useState } from 'react';
+import { Animated, Easing, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
 
 import { useReducedMotion } from '@/ui/motion';
@@ -35,51 +27,77 @@ const LOOK_TILT = -8;
 
 export default function Cloudy({ mood = 'idle', size = 120, color = DEFAULT_COLOR }: CloudyProps) {
   const reduceMotion = useReducedMotion();
-  const translateY = useSharedValue(0);
-  const rotate = useSharedValue(0);
+  // One pair of animated values for the component's lifetime (lazy state, so they are created once).
+  const [translateY] = useState(() => new Animated.Value(0));
+  const [rotate] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
-    cancelAnimation(translateY);
-    cancelAnimation(rotate);
-    translateY.value = 0;
-    rotate.value = mood === 'lookTogether' ? LOOK_TILT : 0;
+    translateY.stopAnimation();
+    rotate.stopAnimation();
+    translateY.setValue(0);
+    rotate.setValue(mood === 'lookTogether' ? LOOK_TILT : 0);
     if (reduceMotion) return;
 
+    // The web has no native animation driver, so every timing runs on the JS side.
+    const move = (
+      value: Animated.Value,
+      toValue: number,
+      duration: number,
+      easing: (t: number) => number
+    ) => Animated.timing(value, { toValue, duration, easing, useNativeDriver: false });
+
+    let animation: Animated.CompositeAnimation | undefined;
     switch (mood) {
       case 'idle':
-        translateY.value = withRepeat(
-          withTiming(-6, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
-          -1,
-          true
+        // Up and back down, forever: the same as a reversing repeat.
+        animation = Animated.loop(
+          Animated.sequence([
+            move(translateY, -6, 1800, Easing.inOut(Easing.sin)),
+            move(translateY, 0, 1800, Easing.inOut(Easing.sin)),
+          ])
         );
         break;
       case 'happy':
-        translateY.value = withSequence(
-          withTiming(-12, { duration: 200, easing: Easing.out(Easing.quad) }),
-          withTiming(0, { duration: 180, easing: Easing.in(Easing.quad) })
-        );
+        animation = Animated.sequence([
+          move(translateY, -12, 200, Easing.out(Easing.quad)),
+          move(translateY, 0, 180, Easing.in(Easing.quad)),
+        ]);
         break;
       case 'lookTogether':
-        rotate.value = 0;
-        rotate.value = withTiming(LOOK_TILT, { duration: 300, easing: Easing.out(Easing.quad) });
+        rotate.setValue(0);
+        animation = move(rotate, LOOK_TILT, 300, Easing.out(Easing.quad));
         break;
-      case 'celebrating':
-        // A short burst that ends, not a loop.
-        translateY.value = withRepeat(
-          withSequence(
-            withTiming(-16, { duration: 180, easing: Easing.out(Easing.quad) }),
-            withTiming(0, { duration: 160, easing: Easing.in(Easing.quad) })
-          ),
-          3,
-          false
-        );
+      case 'celebrating': {
+        // A short burst of three hops that ends, not a loop.
+        const hop = () =>
+          Animated.sequence([
+            move(translateY, -16, 180, Easing.out(Easing.quad)),
+            move(translateY, 0, 160, Easing.in(Easing.quad)),
+          ]);
+        animation = Animated.sequence([hop(), hop(), hop()]);
         break;
+      }
     }
+    animation?.start();
+    return () => {
+      animation?.stop();
+    };
   }, [mood, reduceMotion, translateY, rotate]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value }, { rotate: `${rotate.value}deg` }],
-  }));
+  const animatedStyle = useMemo(
+    () => ({
+      transform: [
+        { translateY },
+        {
+          rotate: rotate.interpolate({
+            inputRange: [-360, 360],
+            outputRange: ['-360deg', '360deg'],
+          }),
+        },
+      ],
+    }),
+    [translateY, rotate]
+  );
 
   const headSize = size * 0.6;
   const eyeY = headSize * 0.42 + size * 0.08;

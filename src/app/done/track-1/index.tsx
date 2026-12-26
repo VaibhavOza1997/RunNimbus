@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { setRealRunBadge } from '@/core/progress/progress';
 import { shareText } from '@/platform/share';
-import { registry } from '@/content';
+import { track } from '@/content/catalog';
 import Button from '@/ui/Button';
 import Cloudy from '@/ui/Cloudy';
 import PlainLink from '@/ui/PlainLink';
@@ -17,7 +17,7 @@ import { useProgress, type ProgressStore } from '@/ui/useProgress';
 export default function DoneTrack1({ store }: { store?: ProgressStore }) {
   const { progress, save } = useProgress(store);
   const [shareMessage, setShareMessage] = useState('');
-  const order = registry.track.sessionOrder;
+  const order = track.sessionOrder;
   const finished = progress ? order.filter(id => progress.completed.includes(id)).length : 0;
   const complete = progress !== null && finished === order.length;
 

@@ -1,12 +1,11 @@
-// The home page's one interactive moment (design.md D28): a real, flawed practice-AI suggestion from
-// session 3, with the panel's "may contain mistakes" label and no copy button. The visitor taps the
-// line they would not run (or presses "Show the answer"); nothing is scored here, scoring stays in the
-// session player. Text comes from the course content,
-// so it cannot drift from the session.
+// The home page's one interactive moment (design.md D28): session 3's flawed practice-AI suggestion, with
+// the panel's "may contain mistakes" label and no copy button. The visitor taps the line they would not
+// run (or presses "Show the answer"); nothing is scored here, scoring stays in the session player.
+// The text lives in src/content/examples.ts; a test fails if it stops matching the session file.
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { findSession } from '@/content';
+import { HOME_EXAMPLE } from '@/content/examples';
 import AiSuggestionPanel from '@/ui/AiSuggestionPanel';
 import Button from '@/ui/Button';
 import CodeBlock from '@/ui/CodeBlock';
@@ -14,23 +13,11 @@ import RichText from '@/ui/RichText';
 import { textStyles } from '@/ui/Screen';
 import { Colors, Radius, Spacing, Typography } from '@/ui/theme';
 
-export const EXAMPLE_SESSION = 's03-users-permissions';
-export const EXAMPLE_CHALLENGE = 'ch-s03-chmod-777';
+export const EXAMPLE_SESSION = HOME_EXAMPLE.sessionId;
+export const EXAMPLE_CHALLENGE = HOME_EXAMPLE.challengeId;
 
 export function exampleChallenge() {
-  const file = findSession(EXAMPLE_SESSION);
-  const challenge = file?.challenges.find(c => c.id === EXAMPLE_CHALLENGE);
-  if (!file || !challenge || challenge.kind === 'correct' || challenge.fix.kind !== 'tap') {
-    return undefined;
-  }
-  const risk = challenge.riskChoices.find(choice => choice.isRight);
-  return {
-    sessionTitle: file.session.title,
-    lines: challenge.aiSuggestion.lines,
-    faultyLine: challenge.fix.faultyLine,
-    risk: risk?.text,
-    corrected: challenge.corrected.lines,
-  };
+  return HOME_EXAMPLE;
 }
 
 export default function SpotTheRisk() {

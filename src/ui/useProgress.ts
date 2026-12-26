@@ -12,7 +12,7 @@ import {
   type Progress,
 } from '@/core/progress/progress';
 import { webStore, type KeyValueStore } from '@/platform/storage';
-import { CONTENT_VERSION, registry } from '@/content';
+import { CONTENT_VERSION, track } from '@/content/catalog';
 
 export interface ProgressSnapshot {
   progress: Progress;
@@ -59,7 +59,7 @@ export function createProgressStore(
   };
 }
 
-export const progressStore = createProgressStore(webStore, registry.track.sessionOrder);
+export const progressStore = createProgressStore(webStore, track.sessionOrder);
 
 export interface ProgressHandle {
   /** null in the static HTML, before the browser has read storage. */
