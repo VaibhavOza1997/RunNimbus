@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#F8F7F4"/>
+<circle cx="930" cy="315" r="210" fill="#E4EEFA"/><g transform="translate(760 150)">
+  <ellipse cx="170" cy="292.4" rx="47.6" ry="54.4" fill="#FFFFFF" opacity="0.7"/>
+  <circle cx="108.8" cy="122.39999999999999" r="44.88" fill="#FFFFFF"/>
+  <circle cx="170" cy="95.2" r="57.120000000000005" fill="#FFFFFF"/>
+  <circle cx="231.20000000000002" cy="122.39999999999999" r="44.88" fill="#FFFFFF"/>
+  <ellipse cx="170" cy="156.4" rx="89.76" ry="77.52" fill="#FFFFFF"/>
+  <circle cx="133.28" cy="112.88" r="11.22" fill="#15233F"/>
+  <circle cx="206.72" cy="112.88" r="11.22" fill="#15233F"/>
+  <circle cx="137.768" cy="108.392" r="3.927" fill="#fff" opacity="0.8"/>
+  <circle cx="211.208" cy="108.392" r="3.927" fill="#fff" opacity="0.8"/>
+  <path d="M 145.52 142.79999999999998 Q 170 163.2 194.48 142.79999999999998" stroke="#15233F" stroke-width="6.12" fill="none" stroke-linecap="round"/>
+</g>
+<text x="80" y="140" font-family="system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Arial, sans-serif" font-size="40" font-weight="800" fill="#15233F">RunNimbus</text>
+<text x="80" y="270" font-family="system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Arial, sans-serif" font-size="68" font-weight="800" fill="#15233F" letter-spacing="-1.5">Learn the terminal.</text>
+<text x="80" y="352" font-family="system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Arial, sans-serif" font-size="68" font-weight="800" fill="#15233F" letter-spacing="-1.5">Then check the AI.</text>
+<text x="80" y="440" font-family="system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Arial, sans-serif" font-size="30" fill="#4B5567">Free, short sessions for beginners.</text>
+<text x="80" y="482" font-family="system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Arial, sans-serif" font-size="30" fill="#4B5567">No sign-up.</text>
+<rect x="80" y="530" width="160" height="8" rx="4" fill="#1C66C6"/>
+</svg>

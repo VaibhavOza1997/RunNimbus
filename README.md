@@ -1,172 +1,77 @@
-# Run Nimbus
+# RunNimbus
 
-A production-grade React Native mobile game that teaches cloud engineering through story-based scenarios called **Sagas**.
+A free learning game for people who know the basics of one programming language and are new to the
+terminal. Each short session teaches one idea, lets you try it in a practice terminal, shows what can go
+wrong, and then asks you to check a suggestion from a practice AI that may contain a mistake. Cloudy, the
+guide, encourages you and is never the source of mistakes.
 
----
+**Track 1** goes from your first terminal command to running your first container safely. Kubernetes is
+where later tracks are headed.
 
-## Project Overview
+**Status:** prototype. Sessions 1–4 of 13 are written. The site is a static web app; Android comes later.
 
-Players take on the role of a cloud engineer solving real-world deployment puzzles. Each Saga is a multi-step scenario (e.g., "Deploy Your First Blog") with interactive terminals, UI consoles, and embedded coding challenges. Cloudy — a bobblehead cloud mascot — reacts to progress with Reanimated animations.
+## Principles
 
----
+- **Free, with no money involved.** The prototype has no ads, donations, sponsors or paid tier.
+- **No personal data.** No accounts, no sign-up, no cookies and no tracking scripts. Progress stays in your
+  browser. See the in-app privacy page.
+- **Safe by default.** Every command you are invited to copy uses a pinned image tag, binds ports to
+  `127.0.0.1`, avoids `sudo` and root users, and never contains a secret. The build checks this.
+- **For ages 13 and up.**
 
-## Prerequisites
+## Run it locally
 
-- **Node.js** ≥ 18 (see `engines` in `package.json`)
-- **Expo CLI**: `npm install -g expo-cli` or use `npx expo`
-- **iOS**: macOS + Xcode, or use Expo Go
-- **Android**: Android Studio with emulator, or use Expo Go
-
----
-
-## Installation & Setup
-
-```bash
-git clone <repo>
-cd run-nimbus
-npm install
-cp .env.example .env
-# Edit .env with real values (see Environment Variables section)
-npx expo start
-```
-
----
-
-## Environment Variables
-
-All environment config is injected at build time via `app.config.ts`. **Never hardcode secrets.**
-
-| Variable | Purpose | Notes |
-|---|---|---|
-| `APP_ENV` | `development` / `production` | Controls logger and debug behavior |
-| `ADMOB_*` | AdMob app and unit IDs | TODO: [ADS] — stub until AdMob SDK integrated |
-| `SUPABASE_URL` | Supabase project URL | TODO: [SUPABASE] — not used until backend added |
-| `SUPABASE_ANON_KEY` | Supabase anon key | Stored in SecureStore at runtime — never baked into bundle |
-| `REVENUECAT_*` | RevenueCat SDK keys | TODO: [IAP] — stub until RevenueCat integrated |
-
-Reference `.env.example` for all required keys. In CI/CD, configure these as **EAS Secrets**.
-
----
-
-## Running Locally
+Needs Node.js 22.19 or newer.
 
 ```bash
-npx expo start           # Expo Dev Client / Expo Go
-npx expo start --ios     # iOS simulator (macOS only)
-npx expo start --android # Android emulator
-npm run type-check       # TypeScript — must pass with zero errors
-npm run lint             # ESLint
-npm test                 # Jest unit tests
+npm ci
+npx expo start --web        # development server at http://localhost:8081
 ```
 
----
+## Check and build
 
-## Project Architecture
+| Command | What it does |
+|---|---|
+| `npm run lint` | ESLint, including architecture rules (`src/core` cannot import UI, React or browser storage) |
+| `npm test` | Unit, component and integration tests (Jest) |
+| `npm run validate` | Checks all course content: IDs, order, teach-before-test, safe copyable commands, answer test tables |
+| `npm run type-check` | TypeScript |
+| `npm run build` | Type-check, validate, then export the static site to `dist/` and check its inline scripts against the CSP |
+| `npm run audit-gate` | Fails on high or critical advisories in shipped dependencies unless an approved exception exists in `docs/security/audit-exceptions.json` |
+| `npx wrangler dev` | Serves `dist/` locally the way Cloudflare will, with the security headers from `public/_headers` |
 
-```
-src/
-├── components/         # Presentational only — no business logic
-│   ├── ui/             # NimbusTerminal, NimbusConsole, SignalsBar, GCPAnnotation
-│   └── cloudy/         # Cloudy SVG avatar with Reanimated animations
-├── config/             # env.ts (validated at startup), pricing.ts
-├── navigation/         # RootTabNavigator + PlayStackNavigator
-├── screens/            # One folder per domain (Home, Saga, Challenge, Profile, Social)
-├── services/           # Business logic, all via Repository pattern
-│   ├── api/            # apiClient.ts — future network layer stub
-│   ├── auth/           # Stub auth, Supabase-ready
-│   ├── avatar/         # Cloudy state (skins, accessories)
-│   ├── saga/           # Saga engine + all saga data
-│   ├── signals/        # 5-slot signals system with 8h timers
-│   ├── monetization/   # Tier state, ad engine, IAP stubs
-│   └── social/         # Feed and leaderboard stubs
-├── theme/              # Colors, Spacing, Radius, Typography — typed constants
-└── utils/              # storage.ts, logger.ts, validation.ts
-```
+CI (`.github/workflows/ci.yml`) runs lint, tests, build and the audit gate on every push and pull request.
 
----
+## How it is put together
 
-## Service Layer & Repository Pattern
-
-Every data service exports an **interface** + a **local implementation** + a **Supabase stub**:
-
-```ts
-export interface ISagaRepository { ... }
-export class LocalSagaRepository implements ISagaRepository { ... }
-export class SupabaseSagaRepository implements ISagaRepository { /* TODO stubs */ }
-export const sagaRepository: ISagaRepository = new LocalSagaRepository();
+```text
+src/app/        routes (Expo Router, static export): track map, session player, settings,
+                completion page, share page, privacy page, 404
+src/ui/         components: Cloudy, AI suggestion panel, practice terminal, answer inputs
+src/core/       plain TypeScript game logic with no UI: content schema and validator, answer matcher,
+                terminal simulator, session flow, progress and export codes
+src/platform/   the only code that touches browser APIs (storage, clipboard, share)
+src/content/    the course: concepts, mistakes, Track 1 sessions, answer test tables
 ```
 
-To swap to Supabase: change the final `export const` line. Zero component changes required.
+Design documents: `openspec/changes/foundations-web-prototype/` (proposal, design, specs, tasks) and
+`docs/architecture/README.md` (system, network, data-flow and component maps with a decision log).
 
-Repositories implemented: `saga`, `auth`, `signals`, `social`, `avatar`.
+## Hosting and security
 
----
+The site is plain static files served by Cloudflare Workers static assets (`wrangler.jsonc`): no server
+code, no database and no secrets in the bundle. Every response carries a strict Content Security Policy
+(scripts only from the site itself, plus one hashed inline script that Expo needs), `nosniff`, a strict
+referrer policy and a permissions policy that turns off camera, microphone, location and payments.
+Deployment uses a narrowly scoped Cloudflare API token that the maintainer keeps outside the repository.
 
-## Security Notes
+Completions and shares are counted only as aggregate visits to two static pages (`/done/track-1/` and
+`/start/track-1/`), using the host's own request totals.
 
-### Storage split — strictly enforced
+## Contributing and questions
 
-| Data type | Store | Why |
-|---|---|---|
-| Saga progress, step completion | `AsyncStorage` via `storage.ts` | Non-sensitive, can be cleared |
-| Auth tokens (future) | `SecureStore` via `storage.ts` | OS keychain — survives reinstall |
-| Subscription tier | `SecureStore` | Financial data |
-| Ad unit IDs | `app.config.ts` env vars | Never hardcoded |
-| Supabase anon key (future) | `SecureStore` at runtime | Never baked into bundle |
+Open an issue on GitHub. Please do not post personal details.
 
-**Rule**: components never import `AsyncStorage` or `SecureStore` directly — only through `src/utils/storage.ts`.
+## License
 
-### Input validation
-
-All user inputs (challenge answers) pass through `sanitizeChallengeInput()` in `src/utils/validation.ts` before processing. Max lengths enforced. Dangerous characters stripped.
-
-### Logger
-
-`src/utils/logger.ts` strips `debug/info/warn` logs in production builds. Only `error()` passes through, with a TODO hook for Sentry.
-
-### No eval, no dynamic code execution
-
-ESLint rules `no-eval` and `no-implied-eval` are set to `error`.
-
----
-
-## Pre-release Checklist
-
-- [ ] `npm audit` — zero high/critical vulnerabilities
-- [ ] `npm run type-check` — zero TypeScript errors
-- [ ] `npm run lint` — zero ESLint errors
-- [ ] Search codebase for hardcoded secrets: `grep -r "sk_" src/` etc.
-- [ ] Verify `.env` is in `.gitignore` and not staged
-- [ ] Confirm `app.config.ts` is in `.gitignore`
-- [ ] All `TODO: [IAP]` stubs reviewed before enabling purchases
-- [ ] All `TODO: [ADS]` stubs reviewed before enabling ads
-- [ ] Supabase anon key stored in SecureStore — never in AsyncStorage or bundle
-- [ ] Receipt validation via Supabase Edge Function before crediting purchases
-- [ ] EAS Secrets populated for all env vars
-- [ ] RevenueCat receipt validation enabled server-side
-
----
-
-## Future Backend: Supabase Migration Guide
-
-1. Provision a Supabase project at [supabase.com](https://supabase.com)
-2. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` as EAS Secrets
-3. In `src/services/auth/authRepository.ts`, implement `SupabaseAuthRepository` and swap the export
-4. In `src/services/saga/sagaRepository.ts`, implement `SupabaseSagaRepository` and swap the export
-5. Repeat for `social`, `signals` (server-side timer validation)
-6. Store anon key in SecureStore via `secureSet()` on first launch — never bake into bundle
-7. Add `@supabase/supabase-js` and inject client via dependency injection into each repository
-
----
-
-## Monetization: RevenueCat Integration Points
-
-All purchase functions in `src/services/monetization/monetizationStore.ts` are stubs marked `TODO: [IAP]`.
-
-Integration steps:
-1. Create a RevenueCat project and configure iOS/Android entitlements
-2. `npm install react-native-purchases`
-3. Replace `purchaseMonthly` and `purchaseAnnual` stubs with RevenueCat SDK calls
-4. Implement `restorePurchases` via `Purchases.restorePurchases()`
-5. Validate receipts server-side via a Supabase Edge Function — **never trust client-side purchase state**
-6. Set `REVENUECAT_IOS_KEY` and `REVENUECAT_ANDROID_KEY` as EAS Secrets
+Not yet chosen; until a license is added, all rights are reserved.
