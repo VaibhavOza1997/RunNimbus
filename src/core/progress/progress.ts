@@ -4,13 +4,19 @@ import type { SessionId } from '@/core/content/types';
 
 export const PROGRESS_KEY = 'runnimbus.progress';
 export const CORRUPT_KEY = 'runnimbus.progress.corrupt';
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
+
+export type Stars = 1 | 2 | 3;
 
 export interface Progress {
   schemaVersion: number;
   contentVersion: string;
   completed: SessionId[];
   realRunBadge: boolean;
+  /** Best stars per finished session, 1 to 3, earned by accuracy (schema 2). Missing = finished before stars existed. */
+  stars: Partial<Record<SessionId, Stars>>;
+  /** Mistake IDs caught at least once, for the Mistake Field Guide (schema 2). */
+  caught: string[];
   /** Fields written by a newer app version; kept untouched so nothing is lost on downgrade. */
   unknown?: Record<string, unknown>;
 }
@@ -23,10 +29,29 @@ export interface LoadResult {
   corruptRaw?: string;
 }
 
-const KNOWN_FIELDS = ['schemaVersion', 'contentVersion', 'completed', 'realRunBadge', 'unknown'];
+const KNOWN_FIELDS = [
+  'schemaVersion',
+  'contentVersion',
+  'completed',
+  'realRunBadge',
+  'stars',
+  'caught',
+  'unknown',
+];
+/** Longest ID kept from storage; anything longer is not one of ours. */
+const MAX_ID = 64;
+const isShortId = (id: unknown): id is string =>
+  typeof id === 'string' && id.length > 0 && id.length <= MAX_ID;
 
 export function emptyProgress(contentVersion: string): Progress {
-  return { schemaVersion: SCHEMA_VERSION, contentVersion, completed: [], realRunBadge: false };
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    contentVersion,
+    completed: [],
+    realRunBadge: false,
+    stars: {},
+    caught: [],
+  };
 }
 
 /**
@@ -87,8 +112,22 @@ export function fromUnknown(
     contentVersion,
     completed,
     realRunBadge: record.realRunBadge === true,
+    // Schema 1 records have neither field. Entries for sessions or mistakes this version does not know are
+    // kept (a newer version may have written them); only malformed entries are dropped.
+    stars: readStars(record.stars),
+    caught: Array.isArray(record.caught) ? [...new Set(record.caught.filter(isShortId))] : [],
     ...(Object.keys(extra).length ? { unknown: extra } : {}),
   };
+}
+
+function readStars(value: unknown): Partial<Record<SessionId, Stars>> {
+  if (!isPlainObject(value)) return {};
+  const stars: Partial<Record<SessionId, Stars>> = {};
+  for (const [id, count] of Object.entries(value)) {
+    if (isShortId(id) && (count === 1 || count === 2 || count === 3))
+      stars[id as SessionId] = count;
+  }
+  return stars;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -113,4 +152,23 @@ export function isTrackComplete(progress: Progress, sessionOrder: readonly Sessi
 
 export function setRealRunBadge(progress: Progress, value: boolean): Progress {
   return { ...progress, realRunBadge: value };
+}
+
+/**
+ * A finished session: marks it complete, keeps the best stars so far and adds the mistakes caught.
+ * Replaying never lowers stars.
+ */
+export function recordSession(
+  progress: Progress,
+  id: SessionId,
+  stars: Stars,
+  caught: readonly string[]
+): Progress {
+  const done = completeSession(progress, id);
+  const best = Math.max(done.stars[id] ?? 0, stars) as Stars;
+  return {
+    ...done,
+    stars: { ...done.stars, [id]: best },
+    caught: [...new Set([...done.caught, ...caught])],
+  };
 }

@@ -77,8 +77,8 @@ const storageBoundary = {
 const contentMessage =
   'Import @/content/catalog (or @/content/examples). Only a session route file may import its own session content.';
 // Matches the registry or a session/library file by alias or relative path ("../content", "./tracks/...").
-const REGISTRY = '^(@/|(\\.{1,2}/)+)(.*/)?content(/index)?$';
-const LESSONS = '^(@/|(\\.{1,2}/)+)(.*/)?content/(tracks|concepts|mistakes)(/.*)?$';
+const REGISTRY = '^(@/|(\\.{1,2}/)+)(.*/)?content(/|/index(\\.tsx?)?)?$';
+const LESSONS = '^(@/|(\\.{1,2}/)+)(.*/)?content/(tracks|concepts|mistakes)(\\.tsx?|/.*)?$';
 const contentBoundary = {
   files: ['src/app/**', 'src/ui/**'],
   ignores: ['src/app/track/1/session/s[0-9]*.tsx', '**/*.test.{ts,tsx}'],
@@ -89,6 +89,27 @@ const contentBoundary = {
         patterns: [
           { regex: REGISTRY, message: contentMessage },
           { regex: LESSONS, message: contentMessage },
+        ],
+      },
+    ],
+  },
+};
+
+// The Mistake Field Guide page lists every mistake, so it may import the small mistake library
+// (src/content/mistakes.ts) and nothing else from the content library: the registry, session and
+// concept files stay blocked for it.
+const LESSONS_EXCEPT_MISTAKES =
+  '^(@/|(\\.{1,2}/)+)(.*/)?content/(tracks|concepts|mistakes/.+)(\\.tsx?|/.*)?$';
+const fieldGuideBoundary = {
+  files: ['src/app/field-guide/**'],
+  ignores: ['**/*.test.{ts,tsx}'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          { regex: REGISTRY, message: contentMessage },
+          { regex: LESSONS_EXCEPT_MISTAKES, message: contentMessage },
         ],
       },
     ],
@@ -113,5 +134,6 @@ module.exports = defineConfig([
   storageBoundary,
   contentBoundary,
   sessionRouteBoundary,
+  fieldGuideBoundary,
   { ignores: ['dist/*', '.expo/*'] },
 ]);

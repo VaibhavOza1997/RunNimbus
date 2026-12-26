@@ -107,6 +107,9 @@ for (const src of shared) {
   const marks = [...new Set([...code.matchAll(LESSON_MARK)].map(m => m[0]))];
   if (marks.length)
     budgetProblems.push(`${src}: shared by every page but holds lesson text (${marks.join(', ')})`);
+  // The mistake library (explanations and sources) belongs to the Field Guide page only (D34).
+  if (code.includes('sourceNote'))
+    budgetProblems.push(`${src}: shared by every page but holds the mistake library (sourceNote)`);
 }
 if (sharedGz > SHARED_GZ_BUDGET)
   budgetProblems.push(

@@ -5,6 +5,7 @@ import {
   completeSession,
   emptyProgress,
   isTrackComplete,
+  recordSession,
   loadProgress,
   PROGRESS_KEY,
   serialise,
@@ -74,11 +75,48 @@ describe('progress', () => {
 
   it('stores no timestamps or identifiers', () => {
     expect(Object.keys(JSON.parse(serialise(emptyProgress('c1')))).sort()).toEqual([
+      'caught',
       'completed',
       'contentVersion',
       'realRunBadge',
       'schemaVersion',
+      'stars',
     ]);
+  });
+
+  it('moves schema 1 records to schema 2 without losing finished sessions', () => {
+    const old = JSON.stringify({
+      schemaVersion: 1,
+      contentVersion: 'c0',
+      completed: [s(1)],
+      realRunBadge: false,
+    });
+    const { progress, corrupted } = loadProgress(old, v1, 'c1');
+    expect(corrupted).toBe(false);
+    expect(progress).toMatchObject({ schemaVersion: 2, completed: [s(1)], stars: {}, caught: [] });
+  });
+
+  it('drops malformed star and mistake entries, keeps ones a newer version may know', () => {
+    const raw = JSON.stringify({
+      schemaVersion: 2,
+      contentVersion: 'c1',
+      completed: [s(1)],
+      stars: { [s(1)]: 3, [s(2)]: 7, 'k8s-01-pods': 2, ['x'.repeat(65)]: 1 },
+      caught: ['m-chmod-777', 'm-chmod-777', 42, '', 'k8s-mistake', 'y'.repeat(65)],
+    });
+    const { progress } = loadProgress(raw, v1, 'c1');
+    expect(progress.stars).toEqual({ [s(1)]: 3, 'k8s-01-pods': 2 });
+    expect(progress.caught).toEqual(['m-chmod-777', 'k8s-mistake']);
+    // An older app saving this record writes the newer entries back.
+    expect(JSON.parse(serialise(progress)).stars['k8s-01-pods']).toBe(2);
+  });
+
+  it('records a session: best stars win and caught mistakes add up', () => {
+    let p = recordSession(emptyProgress('c1'), s(1), 3, ['m-a']);
+    p = recordSession(p, s(1), 1, ['m-b', 'm-a']);
+    expect(p.completed).toEqual([s(1)]);
+    expect(p.stars[s(1)]).toBe(3);
+    expect(p.caught).toEqual(['m-a', 'm-b']);
   });
 
   it('knows when a track is complete, in any order', () => {

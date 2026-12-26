@@ -12,6 +12,8 @@ import {
   type FlowState,
   type Stage,
 } from '@/core/session/flow';
+import { addToTally, emptyTally, starsFor, type Tally } from '@/core/session/score';
+import type { Stars } from '@/core/progress/progress';
 import AiSuggestionPanel from '@/ui/AiSuggestionPanel';
 import Blocks from '@/ui/Blocks';
 import Button from '@/ui/Button';
@@ -32,10 +34,15 @@ export const PART_NAMES = {
 } as const;
 export const PART_NUMBER = { teach: 1, practice: 2, consequence: 3, challenge: 4 } as const;
 
+export interface SessionResult {
+  stars: Stars;
+  caught: string[];
+}
+
 export interface SessionPlayerProps {
   file: SessionFile;
-  /** Called once, when the last challenge is done. */
-  onFinish: () => void;
+  /** Called once, when the last challenge is done, with the run's stars and the mistakes caught. */
+  onFinish: (result: SessionResult) => void;
 }
 
 function moodFor(state: FlowState): CloudyMood {
@@ -45,10 +52,14 @@ function moodFor(state: FlowState): CloudyMood {
 
 export default function SessionPlayer({ file, onFinish }: SessionPlayerProps) {
   const [state, setState] = useState<FlowState>(startFlow);
+  const [tally, setTally] = useState<Tally>(emptyTally);
   const send = (event: FlowEvent) => {
     const next = reduce(file, state, event);
+    const nextTally = addToTally(file, state, event, next, tally);
     setState(next);
-    if (next.step.kind === 'finished' && state.step.kind !== 'finished') onFinish();
+    setTally(nextTally);
+    if (next.step.kind === 'finished' && state.step.kind !== 'finished')
+      onFinish({ stars: starsFor(nextTally), caught: nextTally.caught });
   };
   const { step } = state;
   if (step.kind === 'finished') return null;

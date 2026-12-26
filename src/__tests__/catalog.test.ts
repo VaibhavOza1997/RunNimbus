@@ -1,7 +1,7 @@
 // The catalog, the per-session route files and the home example are small copies of facts in the course
 // content, kept apart so lesson text does not ship in the shared JavaScript (scale-foundations, D29).
 // These tests make sure the copies cannot drift from the content.
-import { isWritten, PLANNED_TITLES, track, WRITTEN_TITLES } from '@/content/catalog';
+import { isWritten, MISTAKES, PLANNED_TITLES, track, WRITTEN_TITLES } from '@/content/catalog';
 import { HOME_EXAMPLE } from '@/content/examples';
 import { findSession, registry } from '@/content';
 
@@ -33,6 +33,19 @@ describe('catalog', () => {
       const contentImports = source.match(/from '@\/content[^']*'/g) ?? [];
       expect(contentImports).toEqual([`from '@/content/tracks/track-1/${id}'`]);
     }
+  });
+});
+
+describe('catalog mistakes', () => {
+  it('lists every library mistake with its title and the session that uses it', () => {
+    const fromContent: Record<string, { title: string; sessionId: string }> = {};
+    for (const mistake of registry.mistakes) {
+      const file = registry.sessions.find(f =>
+        f.challenges.some(c => c.kind !== 'correct' && c.aiSuggestion.mistakeId === mistake.id)
+      );
+      fromContent[mistake.id] = { title: mistake.title, sessionId: file?.session.id ?? 'unused' };
+    }
+    expect(MISTAKES).toEqual(fromContent);
   });
 });
 

@@ -66,6 +66,9 @@ function SiteHeader() {
           <PlainLink href={SESSIONS_ANCHOR} style={styles.navLink}>
             Sessions
           </PlainLink>
+          <AppLink href="/field-guide" style={styles.navLink}>
+            Field Guide
+          </AppLink>
           <AppLink href="/privacy" style={styles.navLink}>
             Privacy
           </AppLink>

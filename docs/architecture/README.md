@@ -227,6 +227,11 @@ Each decision lists what we chose, what we rejected, and the system design idea 
 | D28 | Home page example is a real flawed suggestion read from session 3, answer shown only on request | A copied or invented example | Tied to one challenge ID (a test fails if it changes) | **Single source of truth: marketing copy cannot drift from the course** |
 | D29 | One route file per written session plus a small shared catalog; lesson text ships only with its own page | One `[id]` route for all sessions; fetch lesson JSON at runtime | Adding a session touches four files (tests catch a missing one) | **Pay for what you use: the home page downloads no lessons; 1,000 sessions cost each page about 2 KB, not 1.5 MB** |
 | D30 | Size budgets and a "no lesson text in shared code" check run on the exported files | Rely on reviews to notice growth | A budget can block a build until raised on purpose | **Verify the artifact: a regression fails the build instead of reaching students** |
+| D31 | Stars (1 to 3) from wrong answers and "show me", tallied by a pure function beside the flow | Time scores; scoring inside the flow state | A second place to update if the flow gains stages | **Reward learning, not speed: stars measure accuracy only** |
+| D32 | A mistake joins the Field Guide when its challenge is finished, with or without help | Unlock only on an unaided catch | Cards are easier to collect | **Revision first: the student who needed help still gets the explanation** |
+| D33 | Progress schema 2 adds `stars` and `caught`; bad entries are dropped one by one | Fail the whole record on any bad field | Silent loss of a corrupt entry | **Never lose a learner's progress to one bad value** |
+| D34 | Catalog holds mistake titles; only the Field Guide route may import the mistake library | Load the registry on the completion screen | Titles live in two places (a test keeps them equal) | **Pay for what you use: the completion screen loads no lesson files** |
+| D35 | Station map is hidden from screen readers and keyboard; the text session list stays the accessible route | Make each map stop a focusable link | Keyboard users do not get the drawing | **One accessible path, announced once** |
 ---
 
 ## 6. Open design issues
