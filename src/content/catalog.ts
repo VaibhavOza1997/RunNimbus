@@ -32,6 +32,23 @@ export const PLANNED_TITLES: Record<string, string> = {
   's13-capstone': 'Capstone: put it all together',
 };
 
+/**
+ * Every mistake in the course: its short name and the session where you meet it. Used by the Field Guide
+ * and the completion screen; tests check it against the mistake library and the sessions.
+ */
+export const MISTAKES: Record<string, { title: string; sessionId: SessionId }> = {
+  'm-rm-stray-space': { title: 'A stray space in rm', sessionId: 's02-files' as SessionId },
+  'm-chmod-777': { title: 'chmod 777', sessionId: 's03-users-permissions' as SessionId },
+  'm-sudo-own-files': {
+    title: 'sudo on your own files',
+    sessionId: 's03-users-permissions' as SessionId,
+  },
+  'm-secret-in-history': {
+    title: 'A secret in your shell history',
+    sessionId: 's04-env-history' as SessionId,
+  },
+};
+
 export function isKnownSession(id: string): id is SessionId {
   return (track.sessionOrder as string[]).includes(id);
 }

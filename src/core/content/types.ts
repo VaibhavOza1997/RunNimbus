@@ -57,6 +57,8 @@ export type MistakeCategory =
 
 export interface Mistake {
   id: MistakeId;
+  /** Short name for the Field Guide card, such as "chmod 777". */
+  title: string;
   category: MistakeCategory;
   conceptId: ConceptId;
   explanation: string;

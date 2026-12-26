@@ -174,6 +174,7 @@ export const validRegistry: Registry = {
   mistakes: [
     {
       id: ids.mistake('fx-m-floating-tag'),
+      title: 'Fixture fx-m-floating-tag',
       category: 'supply-chain',
       conceptId: ids.concept('fx-c-image-tags'),
       explanation: ':latest can point to a different image later.',
@@ -181,6 +182,7 @@ export const validRegistry: Registry = {
     },
     {
       id: ids.mistake('fx-m-public-port'),
+      title: 'Fixture fx-m-public-port',
       category: 'network-exposure',
       conceptId: ids.concept('fx-c-localhost'),
       explanation: 'Publishing without 127.0.0.1 opens the port to the network.',

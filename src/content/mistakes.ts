@@ -5,6 +5,7 @@ import { ids, type Mistake } from '@/core/content/types';
 export const mistakes: Mistake[] = [
   {
     id: ids.mistake('m-rm-stray-space'),
+    title: 'A stray space in rm',
     category: 'destructive-command',
     conceptId: ids.concept('c-rm-no-undo'),
     explanation:
@@ -14,6 +15,7 @@ export const mistakes: Mistake[] = [
   },
   {
     id: ids.mistake('m-chmod-777'),
+    title: 'chmod 777',
     category: 'least-privilege',
     conceptId: ids.concept('c-file-permissions'),
     explanation:
@@ -22,6 +24,7 @@ export const mistakes: Mistake[] = [
   },
   {
     id: ids.mistake('m-sudo-own-files'),
+    title: 'sudo on your own files',
     category: 'least-privilege',
     conceptId: ids.concept('c-users-root'),
     explanation:
@@ -30,6 +33,7 @@ export const mistakes: Mistake[] = [
   },
   {
     id: ids.mistake('m-secret-in-history'),
+    title: 'A secret in your shell history',
     category: 'secrets',
     conceptId: ids.concept('c-shell-history'),
     explanation:

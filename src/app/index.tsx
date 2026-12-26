@@ -15,6 +15,8 @@ import { SESSIONS_ID, sessionPath } from '@/ui/paths';
 import Screen, { textStyles, type PageMeta } from '@/ui/Screen';
 import { PART_NAMES } from '@/ui/SessionPlayer';
 import SpotTheRisk from '@/ui/SpotTheRisk';
+import { starLabel, starText } from '@/ui/stars';
+import StationMap, { stationStops } from '@/ui/StationMap';
 import { Colors, Radius, Spacing, Typography } from '@/ui/theme';
 import { useProgress, type ProgressStore } from '@/ui/useProgress';
 
@@ -204,9 +206,11 @@ export default function Home({ store }: { store?: ProgressStore }) {
           {statusLine(ready, order.length)}
           {returning ? ` You have finished ${completed.length} of ${ready}.` : ''}
         </Text>
+        <StationMap stops={stationStops(order, completed, progress?.stars ?? {}, next)} />
         <View role="list" style={styles.list}>
           {written.map(id => {
             const done = completed.includes(id);
+            const stars = progress?.stars[id];
             const isNext = id === next;
             return (
               <View
@@ -218,9 +222,13 @@ export default function Home({ store }: { store?: ProgressStore }) {
                 <AppLink
                   href={sessionPath(id) as Href}
                 >{`${order.indexOf(id) + 1}. ${sessionTitle(id)}`}</AppLink>
-                <Text style={[textStyles.muted, done && styles.done]}>
+                <Text
+                  style={[textStyles.muted, done && styles.done]}
+                  role={done && stars ? 'img' : undefined}
+                  aria-label={done && stars ? `Finished, ${starLabel(stars)}` : undefined}
+                >
                   {done
-                    ? '✓ Finished'
+                    ? `✓ Finished${stars ? ` ${starText(stars)}` : ''}`
                     : isNext
                       ? returning
                         ? 'Next up'
