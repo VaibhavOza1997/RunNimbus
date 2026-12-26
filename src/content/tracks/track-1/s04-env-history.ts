@@ -172,19 +172,7 @@ export const s04EnvHistory: SessionFile = {
       cwd: '/home/student',
       files: ['/home/student/notes.txt', '/home/student/projects/weather/weather.py'],
     },
-    commands: [
-      { pattern: 'echo $HOME', output: '/home/student' },
-      { pattern: 'echo $USER', output: 'student' },
-      { pattern: 'export APP_MODE=dev', output: '' },
-      { pattern: 'echo $APP_MODE', output: 'dev' },
-      { pattern: 'unset APP_MODE', output: '' },
-      { pattern: 'read -rs WEATHER_TOKEN', output: '' },
-      { pattern: 'export WEATHER_TOKEN', output: '' },
-      { pattern: 'read -rs WEATHER_TOKEN && export WEATHER_TOKEN', output: '' },
-      {
-        pattern: 'history',
-        output: '    1  export APP_MODE=dev\n    2  echo $APP_MODE\n    3  history',
-      },
-    ],
+    // echo, export, unset, read, env and history are built into the practice terminal (D45).
+    commands: [],
   },
 };

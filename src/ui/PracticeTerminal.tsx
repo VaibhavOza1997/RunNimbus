@@ -5,7 +5,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { TerminalScript } from '@/core/content/types';
-import { createTerminal, run, type TerminalLine } from '@/core/terminal/terminal';
+import { createTerminal, run, waitingForRead, type TerminalLine } from '@/core/terminal/terminal';
 import { keepFocusOnSubmit } from '@/ui/keepFocus';
 import { Colors, Spacing, Sticker, Typography } from '@/ui/theme';
 
@@ -36,6 +36,8 @@ export default function PracticeTerminal({ script, onCommand }: PracticeTerminal
     setLines([]);
   }
 
+  // While `read` waits, the next line is its value: no prompt, and hidden for `read -s`.
+  const reading = waitingForRead(state);
   const submit = () => {
     const result = run(state, input);
     setState(result.state);
@@ -79,9 +81,11 @@ export default function PracticeTerminal({ script, onCommand }: PracticeTerminal
       </Text>
       <Text style={styles.practiceNote}>{PRACTICE_NOTE}</Text>
       <View style={styles.inputRow}>
-        <Text style={styles.prompt} aria-hidden>
-          {PROMPT}
-        </Text>
+        {reading ? null : (
+          <Text style={styles.prompt} aria-hidden>
+            {PROMPT}
+          </Text>
+        )}
         <TextInput
           ref={inputRef}
           style={styles.input}
@@ -89,8 +93,15 @@ export default function PracticeTerminal({ script, onCommand }: PracticeTerminal
           onChangeText={setInput}
           onSubmitEditing={submit}
           {...keepFocusOnSubmit}
-          aria-label="Practice terminal command"
-          placeholder="type a command, or help"
+          aria-label={reading ? 'Value for read' : 'Practice terminal command'}
+          placeholder={
+            reading
+              ? reading.secret
+                ? 'type a made-up value (hidden)'
+                : 'type a value'
+              : 'type a command, or help'
+          }
+          secureTextEntry={!!reading?.secret}
           placeholderTextColor={Colors.onDarkMuted}
           returnKeyType="send"
           autoCorrect={false}

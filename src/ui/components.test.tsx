@@ -146,6 +146,25 @@ describe('PracticeTerminal', () => {
     await fireEvent(input, 'submitEditing');
     expect(screen.getByTestId('terminal-announcement')).toHaveTextContent('CONTAINER ID');
   });
+
+  it('hides the value while read -s waits, then goes back to commands', async () => {
+    const shell: TerminalScript = {
+      id: ids.terminal('t-sh'),
+      sessionId: ids.session('s04'),
+      start: { cwd: '/home/student', files: [] },
+      commands: [],
+    };
+    await render(<PracticeTerminal script={shell} />);
+    const command = screen.getByLabelText('Practice terminal command');
+    await fireEvent.changeText(command, 'read -rs WEATHER_TOKEN');
+    await fireEvent(command, 'submitEditing');
+    const value = screen.getByLabelText('Value for read');
+    expect(value.props.secureTextEntry).toBe(true);
+    await fireEvent.changeText(value, 'made-up-123');
+    await fireEvent(value, 'submitEditing');
+    expect(screen.getByLabelText('Practice terminal command')).toBeTruthy();
+    expect(screen.queryByText(/made-up-123/)).toBeNull();
+  });
 });
 
 describe('ChoiceList', () => {
