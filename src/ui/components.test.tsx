@@ -1,10 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
+import { AccessibilityInfo, Animated } from 'react-native';
 
 import { ids, type TerminalScript } from '@/core/content/types';
 import AiSuggestionPanel, { MISTAKES_LABEL, SUGGESTION_NAME } from '@/ui/AiSuggestionPanel';
 import ChoiceList from '@/ui/ChoiceList';
 import Cloudy, { CLOUDY_MOODS } from '@/ui/Cloudy';
+import { resetReducedMotionForTests } from '@/ui/motion';
 import CorrectedVersion, { KIND_LABELS } from '@/ui/CorrectedVersion';
 import PracticeTerminal, { PRACTICE_NOTE } from '@/ui/PracticeTerminal';
 import ResultBanner from '@/ui/ResultBanner';
@@ -15,24 +17,75 @@ import TypedAnswer, { TOO_LONG_MESSAGE } from '@/ui/TypedAnswer';
 const suggestion = ['FROM nginx:latest', 'COPY site/ /usr/share/nginx/html/'];
 
 describe('Cloudy', () => {
+  // Animated steps frames on timers under Jest; fake timers keep those steps out of other tests.
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
   it.each(CLOUDY_MOODS)('renders the %s mood', async mood => {
     await render(<Cloudy mood={mood} />);
     expect(screen.getByTestId(`cloudy-${mood}`, { includeHiddenElements: true })).toBeTruthy();
   });
 
-  it('loops only when reduced motion is off', async () => {
-    const { withRepeat } = jest.requireMock('react-native-reanimated');
-    withRepeat.mockClear();
-    await render(<Cloudy mood="idle" />);
-    expect(withRepeat).toHaveBeenCalled();
-
-    withRepeat.mockClear();
-    globalThis.__REDUCED_MOTION__ = true;
+  it('loops only when reduced motion is off, and stops when it is turned on', async () => {
+    const realLoop = Animated.loop;
+    const stops: jest.Mock[] = [];
+    let onChange: (enabled: boolean) => void = () => {};
+    const reduceMotion = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled');
+    const listen = jest.spyOn(AccessibilityInfo, 'addEventListener').mockImplementation(((
+      _event: string,
+      handler: (enabled: boolean) => void
+    ) => {
+      onChange = handler;
+      return { remove: () => {} };
+    }) as typeof AccessibilityInfo.addEventListener);
+    const loop = jest.spyOn(Animated, 'loop').mockImplementation((...args) => {
+      const animation = realLoop(...args);
+      const stop = jest.fn(animation.stop);
+      stops.push(stop);
+      return { ...animation, stop };
+    });
+    const timing = jest.spyOn(Animated, 'timing');
     try {
-      for (const mood of CLOUDY_MOODS) await render(<Cloudy mood={mood} />);
-      expect(withRepeat).not.toHaveBeenCalled();
+      // Motion allowed: idle loops; turning reduced motion on stops the loop.
+      resetReducedMotionForTests();
+      reduceMotion.mockResolvedValue(false);
+      const idle = await render(<Cloudy mood="idle" />);
+      await act(async () => {});
+      expect(loop).toHaveBeenCalledTimes(1);
+      await act(async () => onChange(true));
+      expect(stops[0]).toHaveBeenCalled();
+      await idle.unmount();
+
+      // Reduced motion: no mood starts any animation, from the first render on.
+      for (const mood of CLOUDY_MOODS) {
+        resetReducedMotionForTests();
+        reduceMotion.mockResolvedValue(true);
+        loop.mockClear();
+        timing.mockClear();
+        const view = await render(<Cloudy mood={mood} />);
+        await act(async () => {});
+        expect(loop).not.toHaveBeenCalled();
+        expect(timing).not.toHaveBeenCalled();
+        await view.unmount();
+      }
+
+      // Two Cloudys share one listener.
+      resetReducedMotionForTests();
+      listen.mockClear();
+      reduceMotion.mockResolvedValue(true);
+      await render(
+        <>
+          <Cloudy mood="idle" />
+          <Cloudy mood="happy" />
+        </>
+      );
+      expect(listen).toHaveBeenCalledTimes(1);
     } finally {
-      globalThis.__REDUCED_MOTION__ = false;
+      reduceMotion.mockRestore();
+      listen.mockRestore();
+      loop.mockRestore();
+      timing.mockRestore();
+      resetReducedMotionForTests();
     }
   });
 

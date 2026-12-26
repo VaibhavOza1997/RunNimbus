@@ -7,7 +7,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { SessionId } from '@/core/content/types';
-import { findSession, registry, sessionTitle } from '@/content';
+import { isWritten, sessionTitle, track } from '@/content/catalog';
 import AppLink from '@/ui/AppLink';
 import Cloudy from '@/ui/Cloudy';
 import LinkButton from '@/ui/LinkButton';
@@ -69,11 +69,11 @@ export function nextSession(
   order: readonly SessionId[],
   completed: readonly SessionId[]
 ): SessionId | undefined {
-  return order.find(id => !completed.includes(id) && findSession(id)) ?? undefined;
+  return order.find(id => !completed.includes(id) && isWritten(id));
 }
 
 export function readyCount(order: readonly SessionId[]): number {
-  return order.filter(id => Boolean(findSession(id))).length;
+  return order.filter(id => isWritten(id)).length;
 }
 
 export function statusLine(ready: number, total: number): string {
@@ -92,15 +92,15 @@ function Heading({ children, nativeID }: { children: string; nativeID?: string }
 
 export default function Home({ store }: { store?: ProgressStore }) {
   const { progress, corrupted } = useProgress(store);
-  const order = registry.track.sessionOrder;
+  const order = track.sessionOrder;
   const completed = progress?.completed ?? [];
   const next = progress ? nextSession(order, completed) : undefined;
   const allDone = progress !== null && order.every(id => completed.includes(id));
   const returning = completed.length > 0;
   const ready = readyCount(order);
   const first = order[0];
-  const written = order.filter(id => Boolean(findSession(id)));
-  const planned = order.filter(id => !findSession(id));
+  const written = order.filter(id => isWritten(id));
+  const planned = order.filter(id => !isWritten(id));
 
   return (
     <Screen meta={HOME_META} wide>

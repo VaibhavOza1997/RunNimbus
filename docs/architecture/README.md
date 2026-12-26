@@ -138,7 +138,8 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph ui["Screens (src/app)"]
-        home["Track map /"] --> session["Session player /track/1/session/:id"]
+        home["Home + session list /"] --> session["One route file per written session<br/>/track/1/session/sNN-… (D29)"]
+        home --> unwritten["Unwritten session page<br/>[id] route"]
         home --> settings["Settings: per-device notice,<br/>progress code, reset"]
         session -->|"full page load<br/>(host counts it)"| done["Completion /done/track-1/<br/>badge + share"]
         done -.->|"shared link only"| start["Share landing /start/track-1/"]
@@ -154,6 +155,11 @@ flowchart TB
         inputs["Choices · chips · symbols · typed answer"]
         hook["useProgress<br/>(useSyncExternalStore)"]
     end
+    subgraph content["Course content (src/content)"]
+        catalog["catalog: order, titles, written?<br/>shared by every page"]
+        sessionfile["one file per session<br/>ships only with its page"]
+        registry["full registry<br/>validator + tests only"]
+    end
     subgraph core["Pure logic (src/core, no React; lint-enforced)"]
         flow["Session flow state machine"]
         contentlib["Content types + validator"]
@@ -165,6 +171,8 @@ flowchart TB
         storage["storage (localStorage)"]
         clip["clipboard · share · full page load"]
     end
+    home & unwritten --> catalog
+    session --> sessionfile
     session --> player --> flow
     player --> cloudy & aipanel & terminal & inputs
     flow --> matcher
@@ -175,6 +183,8 @@ flowchart TB
 ```
 
 **Ports and adapters in practice:** `src/core` cannot import React, Expo, screens or browser APIs (lint fails if it tries), so all game rules run in plain unit tests. Browser-only features sit behind small adapters in `src/platform`; Android swaps those, not the rules.
+
+**Content split (D29, D30):** pages read the small catalog; a session's lesson text is imported only by its own route file, so it ships only with that page. ESLint blocks other imports and the build fails if lesson text reaches the shared JavaScript.
 
 **What this teaches:** **separating pure logic from UI.** The matcher, content rules and progress migrations are plain functions that tests can hit thousands of times without a phone or browser. Screens stay thin.
 
@@ -215,6 +225,8 @@ Each decision lists what we chose, what we rejected, and the system design idea 
 | D26 | One home page at `/` that explains the product, then lists the sessions; Continue first for returning learners | Separate landing page, list moved to `/track/1` | A longer home page | **Stable URLs: links already shared keep working** |
 | D27 | Page titles and preview tags as React 19 `<title>`/`<meta>`, checked by `postexport.mjs` | `expo-router/head` (its tags did not reach the export) | One check per build | **Verify the artifact, not the source: the build reads the exported HTML** |
 | D28 | Home page example is a real flawed suggestion read from session 3, answer shown only on request | A copied or invented example | Tied to one challenge ID (a test fails if it changes) | **Single source of truth: marketing copy cannot drift from the course** |
+| D29 | One route file per written session plus a small shared catalog; lesson text ships only with its own page | One `[id]` route for all sessions; fetch lesson JSON at runtime | Adding a session touches four files (tests catch a missing one) | **Pay for what you use: the home page downloads no lessons; 1,000 sessions cost each page about 2 KB, not 1.5 MB** |
+| D30 | Size budgets and a "no lesson text in shared code" check run on the exported files | Rely on reviews to notice growth | A budget can block a build until raised on purpose | **Verify the artifact: a regression fails the build instead of reaching students** |
 ---
 
 ## 6. Open design issues

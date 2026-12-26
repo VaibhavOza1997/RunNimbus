@@ -2,7 +2,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { registry } from '@/content';
+import { track } from '@/content/catalog';
 import Cloudy from '@/ui/Cloudy';
 import PlainLink from '@/ui/PlainLink';
 import { sessionPath, START_PATH } from '@/ui/paths';
@@ -35,7 +35,7 @@ export default function StartTrack1() {
       <Text style={textStyles.muted}>
         For anyone 13 or older who knows the basics of one programming language.
       </Text>
-      <PlainLink href={sessionPath(registry.track.sessionOrder[0])}>Start session 1</PlainLink>
+      <PlainLink href={sessionPath(track.sessionOrder[0])}>Start session 1</PlainLink>
       <PlainLink href="/">See all sessions</PlainLink>
     </Screen>
   );
