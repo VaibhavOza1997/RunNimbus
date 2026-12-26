@@ -1,0 +1,19 @@
+{
+  "note": "Advisories allowed past the release gate (scripts/audit-gate.mjs). Each needs the owner's approval (approvedBy) and expires at reviewBy. Only for code that cannot reach dist/.",
+  "exceptions": [
+    {
+      "advisory": "GHSA-42h4-gpjh-8xhf",
+      "package": "domutils (via react-native-svg > css-select)",
+      "reason": "Used only by react-native-svg's SVG-text parsing (SvgCss/SvgXml). RunNimbus draws Cloudy with SVG components and never parses SVG text; a 2026-12-25 build with Cloudy rendered contained none of css-what's or css-select's code. Denial of service only, and only on attacker-supplied documents, which the app never accepts.",
+      "approvedBy": "owner, 2026-12-25",
+      "reviewBy": "2027-03-25"
+    },
+    {
+      "advisory": "GHSA-67qx-9g9r-35qr",
+      "package": "domutils (via react-native-svg > css-select)",
+      "reason": "Same path as above: getFeed() parses RSS/Atom feeds, which the app never does, and the code is not in dist/.",
+      "approvedBy": "owner, 2026-12-25",
+      "reviewBy": "2027-03-25"
+    }
+  ]
+}
