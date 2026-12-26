@@ -24,6 +24,7 @@ export interface CloudyProps {
 // Artwork colours: a white cloud on a sky-soft disc so it shows on the light page (design.md D25).
 const DEFAULT_COLOR = '#FFFFFF';
 const INK = Colors.textPrimary;
+const OUTLINE = Colors.ink;
 /** The still tilt used for "let's look together", in degrees. */
 const LOOK_TILT = -8;
 
@@ -115,6 +116,17 @@ export default function Cloudy({
   const smileY = headSize * 0.6 + size * 0.06;
   const smileDepth = mood === 'happy' || mood === 'celebrating' ? size * 0.09 : size * 0.06;
   const mid = size / 2;
+  // Outline width: about 2.5 px at 100 px, never thinner than 1.5 px.
+  const outline = Math.max(1.5, size * 0.025);
+  const shapes = () => (
+    <>
+      <Ellipse cx={mid} cy={size * 0.83} rx={size * 0.13} ry={size * 0.12} />
+      <Circle cx={size * 0.32} cy={size * 0.36} r={headSize * 0.22} />
+      <Circle cx={size * 0.5} cy={size * 0.28} r={headSize * 0.28} />
+      <Circle cx={size * 0.68} cy={size * 0.36} r={headSize * 0.22} />
+      <Ellipse cx={mid} cy={size * 0.46} rx={headSize * 0.44} ry={headSize * 0.38} />
+    </>
+  );
 
   return (
     <View
@@ -132,26 +144,12 @@ export default function Cloudy({
     >
       <Animated.View style={animatedStyle}>
         <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-          <Ellipse
-            cx={mid}
-            cy={size * 0.86}
-            rx={size * 0.14}
-            ry={size * 0.16}
-            fill={color}
-            opacity={0.7}
-          />
-          <G>
-            <Circle cx={size * 0.32} cy={size * 0.36} r={headSize * 0.22} fill={color} />
-            <Circle cx={size * 0.5} cy={size * 0.28} r={headSize * 0.28} fill={color} />
-            <Circle cx={size * 0.68} cy={size * 0.36} r={headSize * 0.22} fill={color} />
-            <Ellipse
-              cx={mid}
-              cy={size * 0.46}
-              rx={headSize * 0.44}
-              ry={headSize * 0.38}
-              fill={color}
-            />
+          {/* Ink copy behind, then the white cloud on top: only the outer edge shows, so Cloudy
+              stays visible on light paper and on stickers. */}
+          <G stroke={OUTLINE} strokeWidth={outline * 2} strokeLinejoin="round" fill={OUTLINE}>
+            {shapes()}
           </G>
+          <G fill={color}>{shapes()}</G>
           {mood === 'celebrating' ? (
             // Closed, smiling eyes.
             [-1, 1].map(side => (
