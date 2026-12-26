@@ -83,7 +83,7 @@ describe('track map', () => {
     expect(screen.getByTestId('next-up')).toHaveTextContent(/Continue/);
     expect(screen.getByTestId('next-session')).toHaveTextContent(/2\. Files and folders/);
     expect(screen.getByTestId('next-session')).toHaveTextContent(/Next up/);
-    expect(screen.getByText('1 of 4')).toBeTruthy();
+    expect(screen.getByText('1 of 6')).toBeTruthy();
     expect(screen.getByTestId('guide-sticker-m-chmod-777')).toHaveTextContent('chmod 777');
     expect(screen.getByTestId('guide-sticker-m-rm-stray-space')).toHaveTextContent('?');
     expect(screen.getByLabelText('Finished, 3 of 3 stars')).toBeTruthy();
@@ -106,6 +106,8 @@ describe('home page content (spec site-presentation)', () => {
     expect(totalStars({ a: 3, b: 2 })).toBe(5);
     const stickers = guideStickers(['m-sudo-own-files']);
     expect(stickers.map(s => s.id)).toEqual([
+      'm-ls-misses-hidden',
+      'm-relative-path-rm',
       'm-rm-stray-space',
       'm-chmod-777',
       'm-sudo-own-files',

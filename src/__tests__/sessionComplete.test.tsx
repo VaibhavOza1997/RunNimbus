@@ -39,7 +39,11 @@ async function playS03(wrongFirst: boolean) {
   await press(/^Line 2: chmod 777/);
   await press(/^chmod u\+x hello\.sh/);
   await press('Next suggestion');
-  // Challenge 2: sudo mkdir, typed fix.
+  // Challenge 2: chmod u+x deploy.sh, a correct suggestion with a "why is it safe?" step.
+  await press('Accept the suggestion');
+  await press(/Only you, the owner, get run permission/);
+  await press('Next suggestion');
+  // Challenge 3: sudo mkdir, typed fix.
   await press('Flag a problem with the suggestion');
   await press(/It runs as root/);
   await fireEvent.changeText(screen.getByLabelText('Fixed command'), 'mkdir ~/projects/site');

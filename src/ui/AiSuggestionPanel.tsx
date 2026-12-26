@@ -6,8 +6,9 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import FocusPressable from '@/ui/FocusPressable';
+import { useReducedMotion } from '@/ui/motion';
 
-import { Colors, Radius, Spacing, Sticker, Typography } from '@/ui/theme';
+import { Colors, Fonts, Radius, Spacing, Sticker, Typography } from '@/ui/theme';
 
 export const SUGGESTION_NAME = 'Practice AI';
 export const MISTAKES_LABEL = 'May contain mistakes. Check it before you use it.';
@@ -17,15 +18,36 @@ export interface AiSuggestionPanelProps {
   /** When given, each line can be selected (the "which line is wrong?" step). Numbers are 1-based. */
   onSelectLine?: (line: number) => void;
   selectedLine?: number;
+  /** The learner's call, stuck on the panel like a stamp on a printout (D43). */
+  stamp?: 'flagged' | 'accepted';
+}
+
+const STAMP = {
+  flagged: { text: 'Flagged', colour: Colors.sticker },
+  accepted: { text: 'Accepted', colour: Colors.primarySoft },
+} as const;
+
+/** Lands once when it appears; still under reduced motion. */
+function Stamp({ kind }: { kind: 'flagged' | 'accepted' }) {
+  const still = useReducedMotion();
+  return (
+    <View
+      testID={`stamp-${kind}`}
+      style={[styles.stamp, { backgroundColor: STAMP[kind].colour }, !still && styles.stampLand]}
+    >
+      <Text style={styles.stampText}>{STAMP[kind].text}</Text>
+    </View>
+  );
 }
 
 export default function AiSuggestionPanel({
   lines,
   onSelectLine,
   selectedLine,
+  stamp,
 }: AiSuggestionPanelProps) {
   return (
-    <View style={styles.panel} testID="ai-suggestion">
+    <View style={[styles.panel, stamp && styles.stamped]} testID="ai-suggestion">
       <View style={styles.header}>
         <Text style={styles.name}>{SUGGESTION_NAME} suggests:</Text>
         <Text style={styles.label} testID="mistakes-label">
@@ -75,6 +97,7 @@ export default function AiSuggestionPanel({
           </FocusPressable>
         );
       })}
+      {stamp ? <Stamp kind={stamp} /> : null}
     </View>
   );
 }
@@ -91,6 +114,38 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.lg,
     gap: Spacing.xs,
     transform: [{ rotate: '-0.6deg' }],
+  },
+  // Room below for the stamp, which hangs off the bottom edge.
+  stamped: { marginBottom: Spacing.md },
+  stamp: {
+    position: 'absolute',
+    right: Spacing.lg,
+    bottom: -18,
+    paddingVertical: 4,
+    paddingHorizontal: Spacing.md,
+    borderWidth: Sticker.border,
+    borderColor: Colors.ink,
+    borderRadius: Radius.sm,
+    boxShadow: Sticker.shadowSmall,
+    transform: [{ rotate: '4deg' }],
+  },
+  // Web only (react-native-web); native ignores these keys.
+  stampLand: {
+    animationKeyframes: [
+      {
+        from: { transform: [{ scale: 1.6 }, { rotate: '-8deg' }], opacity: 0 },
+        to: { transform: [{ scale: 1 }, { rotate: '4deg' }], opacity: 1 },
+      },
+    ],
+    animationDuration: '220ms',
+    animationTimingFunction: 'cubic-bezier(0.2, 0.9, 0.3, 1.2)',
+  } as object,
+  stampText: {
+    fontFamily: Fonts.mono,
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '800',
+    color: Colors.ink,
   },
   header: {
     flexDirection: 'row',

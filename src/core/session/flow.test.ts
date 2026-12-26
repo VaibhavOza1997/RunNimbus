@@ -130,3 +130,79 @@ describe('session flow', () => {
     expect(state.truncated).toBe(true);
   });
 });
+
+describe('reasoned answers (docs/plans/track1-structure.md, engine changes 2 and 4)', () => {
+  const correct = s1.challenges[0];
+  if (correct.kind !== 'correct') throw new Error('fixture: s1 starts with a correct challenge');
+  const withReason: typeof s1 = {
+    ...s1,
+    challenges: [
+      {
+        ...correct,
+        safeChoices: [
+          { id: 'reads', text: 'It only reads; nothing is changed', isRight: true },
+          {
+            id: 'sudo',
+            text: 'It has no sudo, so nothing can go wrong',
+            isRight: false,
+            feedback: 'Plenty of risky commands need no sudo. Look at what it changes.',
+          },
+          { id: 'short', text: 'It is short', isRight: false },
+        ],
+      },
+    ],
+  };
+
+  it('asks why a correct suggestion is safe after accepting it', () => {
+    const state = play(withReason, [...toChallenges, { type: 'accept' }]);
+    expect(state.step).toMatchObject({ stage: 'reason' });
+    expect(play(withReason, [{ type: 'chooseReason', id: 'reads' }], state).step).toMatchObject({
+      stage: 'result',
+    });
+  });
+
+  it("shows a wrong option's own feedback, or Cloudy's line when it has none", () => {
+    const atReason = play(withReason, [...toChallenges, { type: 'accept' }]);
+    const own = play(withReason, [{ type: 'chooseReason', id: 'sudo' }], atReason);
+    expect(own.feedback).toEqual({
+      result: 'wrong',
+      message: 'Plenty of risky commands need no sudo. Look at what it changes.',
+    });
+    const general = play(withReason, [{ type: 'chooseReason', id: 'short' }], atReason);
+    expect(general.feedback?.message).toBe(correct.cloudy.onWrong);
+  });
+
+  it('offers "show me" on the reason step after two misses, and it picks the right reason', () => {
+    const state = play(withReason, [
+      ...toChallenges,
+      { type: 'accept' },
+      { type: 'chooseReason', id: 'short' },
+      { type: 'chooseReason', id: 'sudo' },
+    ]);
+    expect(canShowMe(state)).toBe(true);
+    expect(play(withReason, [{ type: 'showMe' }], state).step).toMatchObject({ stage: 'result' });
+  });
+
+  it('uses per-option feedback on risk and fix choices too', () => {
+    const risky = s2.challenges[0];
+    if (risky.kind === 'correct') throw new Error('fixture: s2 starts with a risky challenge');
+    const wrong = risky.riskChoices.find(c => !c.isRight)!;
+    const file: typeof s2 = {
+      ...s2,
+      challenges: [
+        {
+          ...risky,
+          riskChoices: risky.riskChoices.map(c =>
+            c.id === wrong.id ? { ...c, feedback: 'A believable mistake, explained.' } : c
+          ),
+        },
+      ],
+    };
+    const state = play(file, [
+      ...toChallenges,
+      { type: 'flag' },
+      { type: 'chooseRisk', id: wrong.id },
+    ]);
+    expect(state.feedback?.message).toBe('A believable mistake, explained.');
+  });
+});

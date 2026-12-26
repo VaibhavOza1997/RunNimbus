@@ -69,6 +69,8 @@ export interface Choice {
   id: string;
   text: string;
   isRight: boolean;
+  /** Shown when this wrong option is picked: why a learner might think it, and why it is not so. */
+  feedback?: string;
 }
 
 export interface TapFix {
@@ -111,6 +113,8 @@ export interface RiskyChallenge extends ChallengeBase {
 export interface CorrectChallenge extends ChallengeBase {
   kind: 'correct';
   aiSuggestion: { lines: string[] };
+  /** "Why is it safe?" asked after accepting, so accepting is a reasoned choice (docs/plans/track1-structure.md). */
+  safeChoices?: Choice[];
 }
 
 export type Challenge = RiskyChallenge | CorrectChallenge;

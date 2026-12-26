@@ -34,4 +34,26 @@ describe('content validator', () => {
     expect(rules).not.toContain('correct-count');
     expect(rules).not.toContain('order-list');
   });
+
+  it('checks every choice list: one right answer, unique ids, feedback only on wrong options', () => {
+    const registry = cloneValid();
+    const risky = registry.sessions[1].challenges.find(c => c.kind !== 'correct');
+    if (!risky) throw new Error('fixture');
+    risky.riskChoices = risky.riskChoices.map(c => ({ ...c, isRight: true, feedback: 'x' }));
+    const correct = registry.sessions[0].challenges.find(c => c.kind === 'correct');
+    if (!correct) throw new Error('fixture');
+    correct.safeChoices = [
+      { id: 'same', text: 'one', isRight: true },
+      { id: 'same', text: 'two', isRight: false },
+    ];
+    const problems = validate(registry)
+      .filter(e => e.rule === 'choice-set')
+      .map(e => `${e.id} ${e.fix}`)
+      .sort();
+    expect(problems).toEqual([
+      `${correct.id} safeChoices has a repeated option id`,
+      `${risky.id} riskChoices needs 2 or more options with exactly one right (2 right)`,
+      `${risky.id} riskChoices: feedback is for wrong options only`,
+    ]);
+  });
 });

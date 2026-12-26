@@ -23,6 +23,11 @@ export interface ChoiceListProps {
   /** After an answer, marks shown next to choices. */
   marks?: Partial<Record<string, ChoiceMark>>;
   disabled?: boolean;
+  /** Shown right under the choice with this id (Cloudy's reply to it). */
+  /** The choices are commands: shown in monospace. */
+  code?: boolean;
+  noteFor?: string;
+  note?: React.ReactNode;
   onChoose: (id: string) => void;
 }
 
@@ -40,6 +45,9 @@ export default function ChoiceList({
   selectedId,
   marks = {},
   disabled,
+  code,
+  noteFor,
+  note,
   onChoose,
 }: ChoiceListProps) {
   return (
@@ -48,31 +56,33 @@ export default function ChoiceList({
         const mark = marks[choice.id];
         const selected = selectedId === choice.id;
         return (
-          <FocusPressable
-            key={choice.id}
-            role="button"
-            aria-label={
-              mark ? `${plain(choice.text)}. ${MARK_TEXT[mark].words}` : plain(choice.text)
-            }
-            aria-selected={selected}
-            aria-disabled={disabled}
-            disabled={disabled}
-            onPress={() => onChoose(choice.id)}
-            style={({ focused, pressed }) => [
-              styles.choice,
-              selected && styles.selected,
-              mark === 'right' && styles.right,
-              mark === 'wrong' && styles.wrong,
-              (focused || pressed) && styles.focused,
-            ]}
-          >
-            <RichText text={choice.text} style={styles.text} />
-            {mark ? (
-              <Text style={styles.mark}>
-                {MARK_TEXT[mark].icon} {MARK_TEXT[mark].words}
-              </Text>
-            ) : null}
-          </FocusPressable>
+          <React.Fragment key={choice.id}>
+            <FocusPressable
+              role="button"
+              aria-label={
+                mark ? `${plain(choice.text)}. ${MARK_TEXT[mark].words}` : plain(choice.text)
+              }
+              aria-selected={selected}
+              aria-disabled={disabled}
+              disabled={disabled}
+              onPress={() => onChoose(choice.id)}
+              style={({ focused, pressed }) => [
+                styles.choice,
+                selected && styles.selected,
+                mark === 'right' && styles.right,
+                mark === 'wrong' && styles.wrong,
+                (focused || pressed) && styles.focused,
+              ]}
+            >
+              <RichText text={choice.text} style={[styles.text, code && styles.code]} />
+              {mark ? (
+                <Text style={styles.mark}>
+                  {MARK_TEXT[mark].icon} {MARK_TEXT[mark].words}
+                </Text>
+              ) : null}
+            </FocusPressable>
+            {noteFor === choice.id ? note : null}
+          </React.Fragment>
         );
       })}
     </View>
@@ -103,5 +113,6 @@ const styles = StyleSheet.create({
     outlineOffset: 3,
   },
   text: { ...Typography.body, fontWeight: '500', color: Colors.textPrimary },
+  code: { fontFamily: Typography.terminal.fontFamily, fontSize: 16 },
   mark: { ...Typography.subheadline, color: Colors.textPrimary, fontWeight: '700' },
 });

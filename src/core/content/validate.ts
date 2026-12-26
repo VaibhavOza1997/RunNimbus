@@ -1,7 +1,7 @@
 // Build-time content validator. See specs/learning-content and design.md "Content schema".
 // Message format: `<file> <id>: <rule> - <what to fix>`.
 import { copyableProblems } from './copyable';
-import type { Challenge, ConceptId, Registry, SessionFile, SessionId } from './types';
+import type { Challenge, Choice, ConceptId, Registry, SessionFile, SessionId } from './types';
 
 export interface ValidationError {
   file: string;
@@ -16,7 +16,8 @@ export interface ValidationError {
     | 'unsafe-copyable'
     | 'missing-test-table'
     | 'session-count'
-    | 'correct-count';
+    | 'correct-count'
+    | 'choice-set';
   fix: string;
 }
 
@@ -194,6 +195,26 @@ export function validate(registry: Registry): ValidationError[] {
     }
     for (const p of copyableProblems(c.corrected.lines))
       add(sf.file, c.id, 'unsafe-copyable', `corrected version ${p}`);
+    if (c.kind !== 'correct') {
+      checkChoices(sf, c.id, 'riskChoices', c.riskChoices);
+      if (c.fix.kind === 'tap') checkChoices(sf, c.id, 'fix options', c.fix.options);
+    } else if (c.safeChoices) checkChoices(sf, c.id, 'safeChoices', c.safeChoices);
+  }
+
+  /** A choice list has 2+ options with unique ids, exactly one right, and feedback only on wrong ones. */
+  function checkChoices(sf: SessionFile, id: string, list: string, choices: Choice[]) {
+    const right = choices.filter(c => c.isRight).length;
+    if (choices.length < 2 || right !== 1)
+      add(
+        sf.file,
+        id,
+        'choice-set',
+        `${list} needs 2 or more options with exactly one right (${right} right)`
+      );
+    if (new Set(choices.map(c => c.id)).size !== choices.length)
+      add(sf.file, id, 'choice-set', `${list} has a repeated option id`);
+    if (choices.some(c => c.isRight && c.feedback))
+      add(sf.file, id, 'choice-set', `${list}: feedback is for wrong options only`);
   }
 
   function taughtConcepts(start: SessionId): Set<ConceptId> {

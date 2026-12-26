@@ -7,7 +7,7 @@ import type { SessionId } from '@/core/content/types';
 import { track1 } from './tracks/track-1';
 
 /** Changes whenever content changes; stored with progress so migrations know what was read. */
-export const CONTENT_VERSION = '0.1.0';
+export const CONTENT_VERSION = '0.2.0';
 
 export const track = track1;
 
@@ -37,6 +37,16 @@ export const PLANNED_TITLES: Record<string, string> = {
  * and the completion screen; tests check it against the mistake library and the sessions.
  */
 export const MISTAKES: Record<string, { title: string; sessionId: SessionId; category: string }> = {
+  'm-ls-misses-hidden': {
+    title: 'A plain ls before sharing',
+    sessionId: 's01-terminal' as SessionId,
+    category: 'secrets',
+  },
+  'm-relative-path-rm': {
+    title: 'A relative path in rm',
+    sessionId: 's02-files' as SessionId,
+    category: 'destructive-command',
+  },
   'm-rm-stray-space': {
     title: 'A stray space in rm',
     sessionId: 's02-files' as SessionId,
