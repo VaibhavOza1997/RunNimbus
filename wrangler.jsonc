@@ -11,5 +11,7 @@
     "html_handling": "auto-trailing-slash"
   },
   "preview_urls": true,
-  "workers_dev": true
+  // One public address: the custom domain. Cloudflare creates its DNS record and certificate.
+  "workers_dev": false,
+  "routes": [{ "pattern": "runnimbus.dev", "custom_domain": true }]
 }
