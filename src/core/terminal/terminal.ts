@@ -20,6 +20,17 @@ export interface TerminalState {
     /** Mode, size and run output by absolute path; missing means the defaults. */
     meta: Record<string, TerminalFileDetails>;
   } | null;
+  /** Shell variables; `exported` ones are passed to programs (export, env). */
+  vars: Record<string, { value: string; exported: boolean }>;
+  /** What `history` lists: every command typed, never a value typed for `read`. */
+  history: string[];
+  /** Set while `read` waits for the next line; `then` is the rest of an `&&` chain. */
+  reading: { name: string; secret: boolean; then: string[] } | null;
+}
+
+/** While `read` waits: whether the next line is hidden (`-s`). Null when a command is expected. */
+export function waitingForRead(state: TerminalState): { secret: boolean } | null {
+  return state.reading ? { secret: state.reading.secret } : null;
 }
 
 export interface RunResult {
@@ -31,32 +42,105 @@ export interface RunResult {
 
 const STATEFUL = ['cd', 'mkdir', 'rm', 'cp', 'mv', 'touch', 'chmod'];
 const READ_ONLY = ['ls', 'pwd', 'cat'];
+const SHELL = ['echo', 'export', 'unset', 'read', 'env', 'history'];
 const NOT_IN_SESSION =
   'That command is not part of this session, so nothing happened. Type help to see what this session knows.';
 
 export function createTerminal(script: TerminalScript): TerminalState {
-  if (!script.start) return { script, fs: null };
+  const shell = { vars: {}, history: [], reading: null };
+  if (!script.start) return { script, fs: null, ...shell };
   const { cwd, files, details = {} } = script.start;
+  const exported = (value: string) => ({ value, exported: true });
   return {
     script,
     fs: { home: cwd, cwd, entries: normaliseEntries([`${cwd}/`, ...files]), meta: { ...details } },
+    ...shell,
+    vars: {
+      HOME: exported(cwd),
+      USER: exported(cwd.slice(cwd.lastIndexOf('/') + 1)),
+      SHELL: exported('/bin/bash'),
+      PATH: exported('/usr/local/bin:/usr/bin:/bin'),
+    },
   };
 }
 
 export function run(state: TerminalState, rawInput: string): RunResult {
+  if (state.reading) return answerRead(state, rawInput);
   const input = rawInput.trim();
   const echo: TerminalLine = { kind: 'input', text: rawInput };
-  const done = (lines: TerminalLine[], next: TerminalState = state, clear = false): RunResult => ({
-    state: next,
-    lines: clear ? [] : [echo, ...lines],
-    clear,
-  });
-
   if (input === '')
-    return done([
-      { kind: 'note', text: 'Type a command, or help to see what this session knows.' },
-    ]);
-  if (input === 'clear') return done([], state, true);
+    return {
+      state,
+      lines: [
+        echo,
+        { kind: 'note', text: 'Type a command, or help to see what this session knows.' },
+      ],
+      clear: false,
+    };
+  // Linux-basics sessions keep a real history; values typed for `read` never reach it.
+  const recorded = state.fs ? { ...state, history: [...state.history, input] } : state;
+  const result = runChain(recorded, splitAnd(input));
+  return { ...result, lines: result.clear ? [] : [echo, ...result.lines] };
+}
+
+/** `a && b`: split on `&&` outside quotes. */
+function splitAnd(input: string): string[] {
+  const parts: string[] = [];
+  let quote = '';
+  let start = 0;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (quote) {
+      if (ch === quote) quote = '';
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '&' && input[i + 1] === '&') {
+      parts.push(input.slice(start, i).trim());
+      start = i + 2;
+      i++;
+    }
+  }
+  parts.push(input.slice(start).trim());
+  return parts;
+}
+
+/** Runs each part while the one before worked (printed no error). `read` pauses the chain. */
+function runChain(state: TerminalState, parts: string[]): RunResult {
+  let current = state;
+  const lines: TerminalLine[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const result = runOne(current, parts[i]);
+    if (result.clear) return result;
+    current = result.state;
+    lines.push(...result.lines);
+    if (current.reading) {
+      current = { ...current, reading: { ...current.reading, then: parts.slice(i + 1) } };
+      break;
+    }
+    if (result.lines.some(l => l.kind === 'error')) break;
+  }
+  return { state: current, lines, clear: false };
+}
+
+/** The line typed while `read` waits: stored, shown only without `-s`, never in history. */
+function answerRead(state: TerminalState, rawInput: string): RunResult {
+  const { name, secret, then } = state.reading!;
+  const value = rawInput.trim();
+  const vars = { ...state.vars, [name]: { value, exported: state.vars[name]?.exported ?? false } };
+  const next = { ...state, vars, reading: null };
+  const shown: TerminalLine[] = secret ? [] : [{ kind: 'output', text: rawInput }];
+  if (!then.length) return { state: next, lines: shown, clear: false };
+  const rest = runChain(next, then);
+  return { ...rest, lines: [...shown, ...rest.lines] };
+}
+
+function runOne(state: TerminalState, input: string): RunResult {
+  const done = (lines: TerminalLine[], next: TerminalState = state): RunResult => ({
+    state: next,
+    lines,
+    clear: false,
+  });
+  if (input === '') return done([]);
+  if (input === 'clear') return { state, lines: [], clear: true };
   if (input === 'help') return done(helpLines(state));
 
   const canned = state.script.commands.find(
@@ -67,9 +151,13 @@ export function run(state: TerminalState, rawInput: string): RunResult {
     return done(canned.output === '' ? [] : [{ kind: 'output', text: canned.output }], next);
   }
 
-  const { tokens } = tokenize(input);
-  const verb = tokens[0];
+  const { tokens } = tokenize(state.fs ? expand(input, state.vars) : input);
+  const verb = tokens[0] ?? '';
   if (state.fs && /^(\.{1,2}\/|\/|~\/)/.test(verb)) return done(runFile(state.fs, verb));
+  if (state.fs && (SHELL.includes(verb) || ASSIGNMENT.test(verb))) {
+    const result = runShell(state, tokens);
+    return done(result.lines, result.state);
+  }
   if (state.fs && (STATEFUL.includes(verb) || READ_ONLY.includes(verb))) {
     const result = runBuiltin(state, tokens);
     return done(result.lines, result.state);
@@ -81,10 +169,136 @@ export function run(state: TerminalState, rawInput: string): RunResult {
   ]);
 }
 
+// ---- shell variables and history (Linux-basics sessions only) ----
+
+const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+
+/** Replaces `$NAME` and `${NAME}` outside single quotes, as bash does. Unset names give "". */
+export function expand(input: string, vars: TerminalState['vars']): string {
+  let out = '';
+  let single = false;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (ch === "'") single = !single;
+    if (ch !== '$' || single) {
+      out += ch;
+      continue;
+    }
+    const m = /^\{([A-Za-z_][A-Za-z0-9_]*)\}|^([A-Za-z_][A-Za-z0-9_]*)/.exec(input.slice(i + 1));
+    if (!m) {
+      out += ch;
+      continue;
+    }
+    out += vars[m[1] ?? m[2]]?.value ?? '';
+    i += m[0].length;
+  }
+  return out;
+}
+
+function runShell(
+  state: TerminalState,
+  tokens: string[]
+): { state: TerminalState; lines: TerminalLine[] } {
+  const [verb, ...args] = tokens;
+  const out = (text: string) => ({ state, lines: [{ kind: 'output' as const, text }] });
+  const bad = (cmd: string, arg: string) => ({
+    state,
+    lines: [{ kind: 'error' as const, text: `bash: ${cmd}: \`${arg}': not a valid identifier` }],
+  });
+  const set = (vars: TerminalState['vars']) => ({ state: { ...state, vars }, lines: [] });
+
+  if (ASSIGNMENT.test(verb)) {
+    const [name, ...rest] = verb.split('=');
+    return set({
+      ...state.vars,
+      [name]: { value: rest.join('='), exported: !!state.vars[name]?.exported },
+    });
+  }
+  switch (verb) {
+    case 'echo':
+      return out(args.filter(a => a !== '-n').join(' '));
+    case 'export': {
+      if (!args.length)
+        return out(
+          Object.entries(state.vars)
+            .filter(([, v]) => v.exported)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([k, v]) => `declare -x ${k}="${v.value}"`)
+            .join('\n')
+        );
+      const vars = { ...state.vars };
+      for (const arg of args) {
+        const [name, ...rest] = arg.split('=');
+        if (!NAME.test(name)) return bad('export', arg);
+        vars[name] = {
+          value: arg.includes('=') ? rest.join('=') : (vars[name]?.value ?? ''),
+          exported: true,
+        };
+      }
+      return set(vars);
+    }
+    case 'unset': {
+      const vars = { ...state.vars };
+      for (const name of args) {
+        if (!NAME.test(name)) return bad('unset', name);
+        delete vars[name];
+      }
+      return set(vars);
+    }
+    case 'env': {
+      const lines = Object.entries(state.vars)
+        .filter(([, v]) => v.exported)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([k, v]) => `${k}=${v.value}`);
+      // `env | grep WORD`: the one pipe this terminal knows.
+      if (args[0] === '|' && args[1] === 'grep' && args[2])
+        return {
+          state,
+          lines: lines
+            .filter(l => l.includes(args[2]))
+            .map(text => ({ kind: 'output' as const, text })),
+        };
+      if (args.length) return { state, lines: [{ kind: 'note', text: NOT_IN_SESSION }] };
+      return out(lines.join('\n'));
+    }
+    case 'history':
+      return out(state.history.map((cmd, i) => `${String(i + 1).padStart(5)}  ${cmd}`).join('\n'));
+    case 'read': {
+      let secret = false;
+      let prompt = '';
+      const names: string[] = [];
+      for (let i = 0; i < args.length; i++) {
+        const arg = args[i];
+        if (arg === '-p') prompt = args[++i] ?? '';
+        else if (/^-[rs]+$/.test(arg)) secret = secret || arg.includes('s');
+        else if (arg.startsWith('-'))
+          return { state, lines: [{ kind: 'note', text: NOT_IN_SESSION }] };
+        else names.push(arg);
+      }
+      const name = names[0] ?? 'REPLY';
+      if (!NAME.test(name)) return bad('read', name);
+      return {
+        state: { ...state, reading: { name, secret, then: [] } },
+        lines: [
+          ...(prompt ? [{ kind: 'output' as const, text: prompt }] : []),
+          {
+            kind: 'note',
+            text: secret
+              ? 'read is waiting. Type a made-up value and press Enter. A real terminal shows nothing while you type. Never type a real token here.'
+              : 'read is waiting. Type a value and press Enter.',
+          },
+        ],
+      };
+    }
+  }
+  return { state, lines: [{ kind: 'note', text: NOT_IN_SESSION }] };
+}
+
 function helpLines(state: TerminalState): TerminalLine[] {
   const known = state.script.commands.map(c => c.pattern);
   if (state.fs) {
-    known.push(...READ_ONLY, ...STATEFUL);
+    known.push(...READ_ONLY, ...STATEFUL, ...SHELL);
     const { fs } = state;
     for (const [path, meta] of Object.entries(fs.meta))
       if (meta.runs !== undefined && isFile(fs, path)) known.push(`./${nameOf(path)}`);

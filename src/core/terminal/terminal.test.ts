@@ -1,6 +1,6 @@
 import { ids, type TerminalScript } from '@/core/content/types';
 
-import { createTerminal, run, type TerminalState } from './terminal';
+import { createTerminal, run, waitingForRead, type TerminalState } from './terminal';
 
 const linuxScript: TerminalScript = {
   id: ids.terminal('t-files'),
@@ -194,6 +194,66 @@ describe('practice terminal', () => {
         'ls -l notes.txt',
       ]);
       expect(texts(again)).toContain('-rw-rw-r-- 1 student student 0 Dec 26 01:05 notes.txt');
+    });
+  });
+
+  describe('shell variables, read and history', () => {
+    const fresh = () => createTerminal(linuxScript);
+    /** What the terminal printed for the last command, without the echoed command itself. */
+    const out = (result: ReturnType<typeof run>) =>
+      result.lines
+        .filter(l => l.kind !== 'input')
+        .map(l => l.text)
+        .join('\n');
+
+    it('read -rs waits for a hidden value that never reaches history', () => {
+      const waiting = run(fresh(), 'read -rs WEATHER_TOKEN');
+      expect(waitingForRead(waiting.state)).toEqual({ secret: true });
+      const answered = run(waiting.state, 'abc123');
+      expect(answered.lines).toEqual([]); // not echoed, not even as an input line
+      expect(waitingForRead(answered.state)).toBeNull();
+      const hist = out(runAll(answered.state, ['export WEATHER_TOKEN', 'history']));
+      expect(hist).toBe(
+        '    1  read -rs WEATHER_TOKEN\n    2  export WEATHER_TOKEN\n    3  history'
+      );
+      expect(hist).not.toContain('abc123');
+      expect(out(runAll(answered.state, ['env | grep WEATHER']))).toBe('');
+      expect(out(runAll(answered.state, ['export WEATHER_TOKEN', 'env | grep WEATHER']))).toBe(
+        'WEATHER_TOKEN=abc123'
+      );
+    });
+
+    it('read ... && export ... exports once the value is typed', () => {
+      const waiting = run(fresh(), 'read -rs WEATHER_TOKEN && export WEATHER_TOKEN');
+      const done = run(waiting.state, 'abc123');
+      expect(done.state.vars.WEATHER_TOKEN).toEqual({ value: 'abc123', exported: true });
+    });
+
+    it('read without -s shows the value', () => {
+      const waiting = run(fresh(), 'read NAME');
+      expect(waitingForRead(waiting.state)).toEqual({ secret: false });
+      expect(run(waiting.state, 'Ada').lines).toEqual([{ kind: 'output', text: 'Ada' }]);
+    });
+
+    it('expands $NAME and ${NAME} but not inside single quotes', () => {
+      expect(out(runAll(fresh(), ['echo $HOME']))).toBe('/home/student');
+      expect(out(runAll(fresh(), ['echo "${USER} here"']))).toBe('student here');
+      expect(out(runAll(fresh(), ["echo '$HOME'"]))).toBe('$HOME');
+      expect(out(runAll(fresh(), ['echo $NOPE']))).toBe('');
+    });
+
+    it('export, echo and unset an app setting', () => {
+      expect(out(runAll(fresh(), ['export APP_MODE=dev', 'echo $APP_MODE']))).toBe('dev');
+      expect(
+        out(runAll(fresh(), ['export APP_MODE=dev', 'unset APP_MODE', 'echo $APP_MODE']))
+      ).toBe('');
+      expect(out(runAll(fresh(), ['export 1BAD=x']))).toContain('not a valid identifier');
+    });
+
+    it('&& stops after a command that fails', () => {
+      const result = runAll(fresh(), ['cd nowhere && export SEEN=yes']);
+      expect(result.state.vars.SEEN).toBeUndefined();
+      expect(out(result)).toContain('No such file or directory');
     });
   });
 });
