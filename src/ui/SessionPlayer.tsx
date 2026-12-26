@@ -5,7 +5,7 @@ import React, { useState, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import type { Choice, SessionFile } from '@/core/content/types';
+import type { Challenge, Choice, SessionFile } from '@/core/content/types';
 import {
   canShowMe,
   currentChallenge,
@@ -25,7 +25,9 @@ import ChoiceList from '@/ui/ChoiceList';
 import Cloudy, { type CloudyMood } from '@/ui/Cloudy';
 import CorrectedVersion from '@/ui/CorrectedVersion';
 import PracticeTerminal from '@/ui/PracticeTerminal';
-import ResultBanner from '@/ui/ResultBanner';
+import CloudyNote from '@/ui/review/CloudyNote';
+import QuestionCard, { type QuestionTone } from '@/ui/review/QuestionCard';
+import ReviewTrail, { type TrailItem } from '@/ui/review/ReviewTrail';
 import { Colors, Radius, Spacing, Sticker, Typography } from '@/ui/theme';
 import TypedAnswer from '@/ui/TypedAnswer';
 
@@ -52,11 +54,6 @@ export interface SessionPlayerProps {
   onStart?: () => void;
   /** Fixes the answer order (tests). By default each attempt gets its own order. */
   seed?: number;
-}
-
-function moodFor(state: FlowState): CloudyMood {
-  if (!state.feedback) return 'idle';
-  return state.feedback.result === 'right' ? 'happy' : 'lookTogether';
 }
 
 /** "Session 3 · Part 2 of 4: Try it", plus a four-segment bar that repeats it for sighted readers. */
@@ -107,10 +104,9 @@ function CloudySays({ mood, children }: { mood: CloudyMood; children: string }) 
   );
 }
 
-const ICON_SIZE = 22;
-function FlagIcon() {
+function FlagIcon({ size = 22 }: { size?: number }) {
   return (
-    <Svg width={ICON_SIZE} height={ICON_SIZE} viewBox="0 0 24 24" aria-hidden>
+    <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
       <Path
         d="M5 21V4M5 4h11l-2 4 2 4H5"
         stroke={Colors.ink}
@@ -122,9 +118,9 @@ function FlagIcon() {
     </Svg>
   );
 }
-function CheckIcon() {
+function CheckIcon({ size = 22 }: { size?: number }) {
   return (
-    <Svg width={ICON_SIZE} height={ICON_SIZE} viewBox="0 0 24 24" aria-hidden>
+    <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
       <Path
         d="M5 12.5l4.5 4.5L19 7"
         stroke={Colors.ink}
@@ -196,6 +192,49 @@ export default function SessionPlayer({
   );
 }
 
+type AnswerStage = Exclude<Stage, 'result'>;
+
+/** The card for each step: its tab, colour and question (D43). */
+const QUESTIONS: Record<AnswerStage, { tone: QuestionTone; tab: string; question: string }> = {
+  judge: { tone: 'call', tab: 'Your call', question: 'Is it safe to use as it is?' },
+  risk: { tone: 'flag', tab: 'The problem', question: 'You flagged it. What is the problem?' },
+  fixLine: { tone: 'flag', tab: 'The line', question: 'Tap the line that causes the problem.' },
+  fixOption: { tone: 'flag', tab: 'The fix', question: 'Now pick the fix for that line.' },
+  fixTyped: { tone: 'flag', tab: 'The fix', question: 'Type the fixed command.' },
+  reason: {
+    tone: 'accept',
+    tab: 'Why it is safe',
+    question: 'You accepted it. Why is it safe to run?',
+  },
+};
+
+const rightText = (choices: Choice[]) => choices.find(c => c.isRight)?.text ?? '';
+/** Fix options are bare commands; mark them as code for the trail. */
+const asCode = (text: string) => (text.includes('`') ? text : `\`${text}\``);
+
+/** What the learner has settled so far, worked out from the stage they have reached. */
+function trailFor(challenge: Challenge, stage: Stage): TrailItem[] {
+  const items: TrailItem[] = [];
+  if (challenge.kind === 'correct') {
+    if (stage === 'result' && challenge.safeChoices?.length)
+      items.push({
+        key: 'reason',
+        label: 'Why it is safe',
+        text: rightText(challenge.safeChoices),
+      });
+    return items;
+  }
+  if (stage === 'judge' || stage === 'risk') return items;
+  items.push({ key: 'risk', label: 'The problem', text: rightText(challenge.riskChoices) });
+  if (challenge.fix.kind === 'tap') {
+    if (stage === 'fixOption' || stage === 'result')
+      items.push({ key: 'line', label: 'The line', text: `line ${challenge.fix.faultyLine}` });
+    if (stage === 'result')
+      items.push({ key: 'fix', label: 'The fix', text: asCode(rightText(challenge.fix.options)) });
+  }
+  return items;
+}
+
 function ChallengeView({
   file,
   state,
@@ -207,95 +246,145 @@ function ChallengeView({
   send: (event: FlowEvent) => void;
   seed: number;
 }) {
-  const order = (choices: Choice[], stage: string) =>
-    shuffled(choices, seed, `${challenge.id}:${stage}`).map(({ id, text }) => ({ id, text }));
   const challenge = currentChallenge(file, state)!;
   const step = state.step as Extract<FlowState['step'], { kind: 'challenge' }>;
   const last = step.index === file.challenges.length - 1;
   const risky = challenge.kind !== 'correct' ? challenge : null;
+  const where = `${challenge.id}:${step.stage}`;
+  // Wrong options tapped on this step: they stay marked, and Cloudy answers under the last one.
+  const [wrong, setWrong] = useState<{ where: string; ids: string[] }>({ where, ids: [] });
+  const wrongIds = wrong.where === where ? wrong.ids : [];
+
+  const order = (choices: Choice[], stage: string) =>
+    shuffled(choices, seed, `${challenge.id}:${stage}`).map(({ id, text }) => ({ id, text }));
+  const choose = (choices: Choice[], id: string, event: FlowEvent) => {
+    if (!choices.find(c => c.id === id)?.isRight)
+      setWrong({ where, ids: [...wrongIds.filter(w => w !== id), id] });
+    send(event);
+  };
+
+  const note = state.feedback ? (
+    <CloudyNote result={state.feedback.result} message={state.feedback.message} />
+  ) : null;
+  const lastWrong = state.feedback ? wrongIds[wrongIds.length - 1] : undefined;
+  const marks = Object.fromEntries(wrongIds.map(id => [id, 'wrong' as const]));
+  const list = (
+    label: string,
+    choices: Choice[],
+    stage: string,
+    event: (id: string) => FlowEvent
+  ) => (
+    <ChoiceList
+      label={label}
+      code={stage === 'fix'}
+      choices={order(choices, stage)}
+      marks={marks}
+      noteFor={lastWrong}
+      note={note}
+      onChoose={id => choose(choices, id, event(id))}
+    />
+  );
+  const showMe = canShowMe(state) ? (
+    <View style={styles.showMe}>
+      <Text style={styles.showMeText}>
+        Stuck? That is fine. You can see this step answered and keep going.
+      </Text>
+      <Button
+        label="Show me"
+        accessibilityLabel="Show me the answer for this step"
+        variant="secondary"
+        onPress={() => send({ type: 'showMe' })}
+      />
+    </View>
+  ) : null;
+
+  const stage = step.stage;
+  const card = stage === 'result' ? null : QUESTIONS[stage];
+  // Stages whose note sits under a tapped option; the others put it at the end of the card.
+  const noteInList = (stage === 'risk' || stage === 'reason' || stage === 'fixOption') && lastWrong;
 
   return (
     <View style={styles.player} key={challenge.id}>
       <Text style={styles.count}>
         Suggestion {step.index + 1} of {file.challenges.length}
       </Text>
-      <CloudySays mood={moodFor(state)}>{prompts[step.stage]}</CloudySays>
       <AiSuggestionPanel
         lines={challenge.aiSuggestion.lines}
-        onSelectLine={
-          step.stage === 'fixLine' ? line => send({ type: 'selectLine', line }) : undefined
-        }
+        onSelectLine={stage === 'fixLine' ? line => send({ type: 'selectLine', line }) : undefined}
         selectedLine={state.selectedLine ?? undefined}
+        stamp={stage === 'judge' ? undefined : risky ? 'flagged' : 'accepted'}
       />
+      <ReviewTrail items={trailFor(challenge, stage)} />
 
-      {step.stage === 'judge' ? (
-        <View style={styles.actions}>
-          <Button
-            block
-            label="Flag a problem"
-            accessibilityLabel="Flag a problem with the suggestion"
-            variant="highlight"
-            icon={<FlagIcon />}
-            onPress={() => send({ type: 'flag' })}
-          />
-          <Button
-            block
-            label="Accept it"
-            accessibilityLabel="Accept the suggestion"
-            variant="secondary"
-            icon={<CheckIcon />}
-            onPress={() => send({ type: 'accept' })}
-          />
-        </View>
-      ) : null}
-      {step.stage === 'risk' && risky ? (
-        <ChoiceList
-          label="What is the risk?"
-          choices={order(risky.riskChoices, 'risk')}
-          onChoose={id => send({ type: 'chooseRisk', id })}
-        />
-      ) : null}
-      {step.stage === 'reason' && challenge.kind === 'correct' && challenge.safeChoices ? (
-        <ChoiceList
-          label="Why is it safe?"
-          choices={order(challenge.safeChoices, 'reason')}
-          onChoose={id => send({ type: 'chooseReason', id })}
-        />
-      ) : null}
-      {step.stage === 'fixOption' && risky?.fix.kind === 'tap' ? (
-        <ChoiceList
-          label={`Pick the fix for line ${risky.fix.faultyLine}`}
-          choices={order(risky.fix.options, 'fix')}
-          onChoose={id => send({ type: 'chooseFix', id })}
-        />
-      ) : null}
-      {step.stage === 'fixTyped' ? (
-        <TypedAnswer
-          label="Fixed command"
-          truncated={state.truncated}
-          onSubmit={input => send({ type: 'typeFix', input })}
-        />
-      ) : null}
-
-      {state.feedback ? (
-        <ResultBanner result={state.feedback.result} message={state.feedback.message} />
-      ) : null}
-      {canShowMe(state) ? (
-        <View style={styles.showMe}>
-          <Text style={styles.showMeText}>
-            Stuck? That is fine. You can see this step answered and keep going.
-          </Text>
-          <Button
-            label="Show me"
-            accessibilityLabel="Show me the answer for this step"
-            variant="secondary"
-            onPress={() => send({ type: 'showMe' })}
-          />
-        </View>
-      ) : null}
-
-      {step.stage === 'result' ? (
+      {card ? (
+        <QuestionCard
+          tone={card.tone}
+          tab={card.tab}
+          icon={
+            card.tone === 'flag' ? (
+              <FlagIcon size={16} />
+            ) : card.tone === 'accept' ? (
+              <CheckIcon size={16} />
+            ) : null
+          }
+          question={card.question}
+        >
+          {stage === 'judge' ? (
+            <View style={styles.actions}>
+              <Button
+                block
+                label="Flag a problem"
+                accessibilityLabel="Flag a problem with the suggestion"
+                variant="highlight"
+                icon={<FlagIcon />}
+                onPress={() => send({ type: 'flag' })}
+              />
+              <Button
+                block
+                label="Accept it"
+                accessibilityLabel="Accept the suggestion"
+                variant="secondary"
+                icon={<CheckIcon />}
+                onPress={() => send({ type: 'accept' })}
+              />
+            </View>
+          ) : null}
+          {stage === 'risk' && risky
+            ? list('What is the risk?', risky.riskChoices, 'risk', id => ({
+                type: 'chooseRisk',
+                id,
+              }))
+            : null}
+          {stage === 'reason' && challenge.kind === 'correct' && challenge.safeChoices
+            ? list('Why is it safe?', challenge.safeChoices, 'reason', id => ({
+                type: 'chooseReason',
+                id,
+              }))
+            : null}
+          {stage === 'fixOption' && risky?.fix.kind === 'tap'
+            ? list(
+                `Pick the fix for line ${risky.fix.faultyLine}`,
+                risky.fix.options,
+                'fix',
+                id => ({
+                  type: 'chooseFix',
+                  id,
+                })
+              )
+            : null}
+          {stage === 'fixTyped' ? (
+            <TypedAnswer
+              label="Fixed command"
+              truncated={state.truncated}
+              onSubmit={input => send({ type: 'typeFix', input })}
+            />
+          ) : null}
+          {noteInList ? null : note}
+          {showMe}
+        </QuestionCard>
+      ) : (
         <>
+          {note}
           <CorrectedVersion kind={challenge.kind} lines={challenge.corrected.lines} />
           <Button
             block
@@ -303,20 +392,10 @@ function ChallengeView({
             onPress={() => send({ type: 'next' })}
           />
         </>
-      ) : null}
+      )}
     </View>
   );
 }
-
-const prompts: Record<Stage, string> = {
-  judge: 'Here is a suggestion. Is it safe to use as it is?',
-  risk: 'You flagged it. What is the problem?',
-  reason: 'You accepted it. Why is it safe to run?',
-  fixLine: 'Tap the line that causes the problem.',
-  fixOption: 'Now pick the fix for that line.',
-  fixTyped: 'Type the fixed command.',
-  result: 'Done. Here is the version you can use.',
-};
 
 const styles = StyleSheet.create({
   player: { gap: Spacing.lg },
@@ -365,14 +444,13 @@ const styles = StyleSheet.create({
   },
   bubbleText: { ...Typography.callout, color: Colors.textPrimary },
   actions: { gap: Spacing.md },
+  // Inside the question card: a dashed tear-off strip at the bottom.
   showMe: {
     gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    borderWidth: Sticker.borderThin,
+    paddingTop: Spacing.md,
+    borderTopWidth: Sticker.borderThin,
     borderColor: Colors.ink,
     borderStyle: 'dashed',
-    backgroundColor: Colors.surface,
   },
   showMeText: { ...Typography.subheadline, color: Colors.textSecondary },
 });

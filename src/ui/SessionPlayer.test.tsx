@@ -1,5 +1,5 @@
 // Integration test for task 8.1: walks both fixture sessions end to end through the real UI.
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import React from 'react';
 
 import { validRegistry } from '@/core/content/__fixtures__/valid';
@@ -60,7 +60,7 @@ describe('session player', () => {
     await press('Flag a problem with the suggestion');
     expect(screen.queryByLabelText('Show me the answer for this step')).toBeNull();
     await press('The database runs out of memory');
-    await press('The database runs out of memory');
+    await press(/^The database runs out of memory/);
     await press('Show me the answer for this step');
     expect(screen.getByText('Tap the line that causes the problem.')).toBeTruthy();
     await press('Line 2: -p 5432:5432');
@@ -94,5 +94,31 @@ describe('session player', () => {
     await press('Accept the suggestion');
     expect(screen.getByText('Look at the part after the colon in nginx.')).toBeTruthy();
     expect(screen.getByLabelText('Flag a problem with the suggestion')).toBeTruthy();
+  });
+
+  it('stamps the call, keeps settled answers in view and answers under the wrong option', async () => {
+    await render(<SessionPlayer file={s2} onFinish={jest.fn()} seed={1} />);
+    await throughParts();
+    expect(screen.queryByTestId('stamp-flagged')).toBeNull();
+    expect(screen.getByText('Your call')).toBeTruthy();
+    await press('Flag a problem with the suggestion');
+    expect(screen.getByTestId('stamp-flagged')).toBeTruthy();
+    expect(screen.getByText('The problem')).toBeTruthy();
+
+    // A wrong option is marked, and Cloudy's reply comes straight after it in the list.
+    await press('The port is open to the whole network');
+    expect(
+      screen.getByLabelText('The port is open to the whole network. Not this one')
+    ).toBeTruthy();
+    const flat = JSON.stringify(screen.toJSON());
+    expect(flat.indexOf('result-wrong')).toBeGreaterThan(flat.indexOf('Not this one'));
+    expect(
+      within(screen.getByLabelText('What is the risk?')).getByTestId('result-wrong')
+    ).toBeTruthy();
+
+    // The right answer moves on and stays in view as a ticked line.
+    await press(/^The image can change without warning/);
+    expect(screen.getByLabelText('Your answers so far')).toBeTruthy();
+    expect(screen.getByText('The fix')).toBeTruthy();
   });
 });
