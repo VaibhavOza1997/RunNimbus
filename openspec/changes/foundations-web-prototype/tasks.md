@@ -112,7 +112,7 @@ Every session file in `src/content/tracks/track-1/` contains: teach blocks, a pr
 - [ ] 13.2 Network-drop check: load a session, turn off the network, finish it. Verify: the session completes; Chrome's Network panel shows no failed requests to other origins.
 - [ ] 13.3 Accessibility check on every route: Lighthouse accessibility audit, keyboard-only session, TalkBack session in the emulator, 200% text size, reduced motion. Verify: a results table in the release PR with one row per route and check, each marked pass or fail; the release is blocked while any row is fail.
 - [ ] 13.4 Release gate: CI green, audit gate met (1.12), no CSP violations (10.4), two-factor active on GitHub and Cloudflare, domain auto-renew and lock on. Verify: checklist recorded in the release pull request; Track 1 `status` is `complete`.
-- [ ] 13.5 Write the student test: a short instructions note and 5 to 10 questions (finished? how long per session? what was confusing? would you share it?). Written before 10.6 and reused for the full test. Verify: saved in `docs/student-test.md` and reviewed by the owner.
+- [ ] 13.5 Write the student test: a short instructions note and 5 to 10 questions (finished? how long per session? what was confusing? would you share it?). Written before 10.6 and reused for the full test. Verify: saved in `docs/student-test.md` and reviewed by the owner. (Written 2026-12-25: `docs/student-test.md`, with a tester note, 10 questions, no-personal-data rules and an analysis table. Waiting for the owner's review.)
 
 ## Workflow follow-up
 
