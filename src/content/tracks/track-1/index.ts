@@ -4,8 +4,8 @@ import { ids, type Track } from '@/core/content/types';
 export const track1: Track = {
   id: ids.track('track-1'),
   title: 'Foundations: Terminal to First Container',
-  // `partial` until all 13 sessions exist (task 9.7); a partial track is never released publicly.
-  status: 'partial',
+  // All 13 sessions exist (milestone B), so the validator's count rules apply.
+  status: 'complete',
   sessionOrder: [
     's01-terminal',
     's02-files',

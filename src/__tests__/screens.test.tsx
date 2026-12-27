@@ -5,6 +5,7 @@ import { exportCode } from '@/core/progress/code';
 import { emptyProgress, PROGRESS_KEY, serialise } from '@/core/progress/progress';
 import { memoryStore } from '@/platform/storage';
 import { CONTENT_VERSION, registry, sessionTitle } from '@/content';
+import { MISTAKES } from '@/content/catalog';
 import { SHARE_TEXT } from '@/ui/paths';
 import { createProgressStore } from '@/ui/useProgress';
 
@@ -83,7 +84,7 @@ describe('track map', () => {
     expect(screen.getByTestId('next-up')).toHaveTextContent(/Continue/);
     expect(screen.getByTestId('next-session')).toHaveTextContent(/2\. Files and folders/);
     expect(screen.getByTestId('next-session')).toHaveTextContent(/Next up/);
-    expect(screen.getByText('1 of 6')).toBeTruthy();
+    expect(screen.getByText(`1 of ${Object.keys(MISTAKES).length}`)).toBeTruthy();
     expect(screen.getByTestId('guide-sticker-m-chmod-777')).toHaveTextContent('chmod 777');
     expect(screen.getByTestId('guide-sticker-m-rm-stray-space')).toHaveTextContent('?');
     expect(screen.getByLabelText('Finished, 3 of 3 stars')).toBeTruthy();
@@ -105,7 +106,7 @@ describe('home page content (spec site-presentation)', () => {
     expect(totalStars({})).toBe(0);
     expect(totalStars({ a: 3, b: 2 })).toBe(5);
     const stickers = guideStickers(['m-sudo-own-files']);
-    expect(stickers.map(s => s.id)).toEqual([
+    expect(stickers.map(s => s.id).slice(0, 6)).toEqual([
       'm-ls-misses-hidden',
       'm-relative-path-rm',
       'm-rm-stray-space',
@@ -113,6 +114,7 @@ describe('home page content (spec site-presentation)', () => {
       'm-sudo-own-files',
       'm-secret-in-history',
     ]);
+    expect(stickers).toHaveLength(Object.keys(MISTAKES).length);
     expect(stickers.filter(s => s.caught).map(s => s.id)).toEqual(['m-sudo-own-files']);
   });
 
@@ -143,9 +145,12 @@ describe('home page content (spec site-presentation)', () => {
 });
 
 describe('track map, all written sessions finished', () => {
-  it('says more sessions are on the way', async () => {
+  // Only reachable while some sessions are unwritten; with all 13 written, finishing them is the
+  // whole track, covered by the next test.
+  const someUnwritten = readyCount(order) < order.length;
+  (someUnwritten ? it : it.skip)('says more sessions are on the way', async () => {
     const { store } = storeWith(
-      serialise({ ...emptyProgress(CONTENT_VERSION), completed: order.slice(0, 4) })
+      serialise({ ...emptyProgress(CONTENT_VERSION), completed: order.slice(0, readyCount(order)) })
     );
     await render(<TrackMap store={store} />);
     expect(

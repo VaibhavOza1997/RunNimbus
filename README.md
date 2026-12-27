@@ -8,7 +8,7 @@ guide, encourages you and is never the source of mistakes.
 **Track 1** goes from your first terminal command to running your first container safely. Kubernetes is
 where later tracks are headed.
 
-**Status:** prototype. Sessions 1–4 of 13 are written. The site is a static web app; Android comes later.
+**Status:** prototype. All 13 sessions of Track 1 are written. The site is a static web app; Android comes later.
 
 ## Principles
 

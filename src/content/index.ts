@@ -11,9 +11,32 @@ import { s01Terminal } from './tracks/track-1/s01-terminal';
 import { s02Files } from './tracks/track-1/s02-files';
 import { s03UsersPermissions } from './tracks/track-1/s03-users-permissions';
 import { s04EnvHistory } from './tracks/track-1/s04-env-history';
+import { s05InstallPipes } from './tracks/track-1/s05-install-pipes';
+import { s06LocalhostPorts } from './tracks/track-1/s06-localhost-ports';
+import { s07ImagesContainers } from './tracks/track-1/s07-images-containers';
+import { s08RunTags } from './tracks/track-1/s08-run-tags';
+import { s09PublishPorts } from './tracks/track-1/s09-publish-ports';
+import { s10ConfigSecrets } from './tracks/track-1/s10-config-secrets';
+import { s11Dockerfile } from './tracks/track-1/s11-dockerfile';
+import { s12NonRootUser } from './tracks/track-1/s12-non-root-user';
+import { s13Capstone } from './tracks/track-1/s13-capstone';
 
-// Milestone A: sessions 1–4 (D17). Sessions 5–13 come in milestone B.
-const track1Sessions: SessionFile[] = [s01Terminal, s02Files, s03UsersPermissions, s04EnvHistory];
+// Milestone A: sessions 1–4 (D17); milestone B: sessions 5–13.
+const track1Sessions: SessionFile[] = [
+  s01Terminal,
+  s02Files,
+  s03UsersPermissions,
+  s04EnvHistory,
+  s05InstallPipes,
+  s06LocalhostPorts,
+  s07ImagesContainers,
+  s08RunTags,
+  s09PublishPorts,
+  s10ConfigSecrets,
+  s11Dockerfile,
+  s12NonRootUser,
+  s13Capstone,
+];
 
 export const registry: Registry = {
   track: track1,

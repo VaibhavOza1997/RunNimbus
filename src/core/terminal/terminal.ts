@@ -24,8 +24,16 @@ export interface TerminalState {
   vars: Record<string, { value: string; exported: boolean }>;
   /** What `history` lists: every command typed, never a value typed for `read`. */
   history: string[];
-  /** Set while `read` waits for the next line; `then` is the rest of an `&&` chain. */
-  reading: { name: string; secret: boolean; then: string[] } | null;
+  /** Set while `read` waits for the next line; `then` is the rest of the command line. */
+  reading: { name: string; secret: boolean; then: Part[] } | null;
+  /** Exit code of the last command, for `$?` and `&&`: 0 worked, 1 failed, 126 not runnable, 127 not found. */
+  status: number;
+}
+
+/** One command of a line and what joins it to the one before: `;` always runs it, `&&` only after a 0. */
+interface Part {
+  text: string;
+  after: ';' | '&&';
 }
 
 /** While `read` waits: whether the next line is hidden (`-s`). Null when a command is expected. */
@@ -47,7 +55,7 @@ const NOT_IN_SESSION =
   'That command is not part of this session, so nothing happened. Type help to see what this session knows.';
 
 export function createTerminal(script: TerminalScript): TerminalState {
-  const shell = { vars: {}, history: [], reading: null };
+  const shell = { vars: {}, history: [], reading: null, status: 0 };
   if (!script.start) return { script, fs: null, ...shell };
   const { cwd, files, details = {} } = script.start;
   const exported = (value: string) => ({ value, exported: true });
@@ -79,36 +87,39 @@ export function run(state: TerminalState, rawInput: string): RunResult {
     };
   // Linux-basics sessions keep a real history; values typed for `read` never reach it.
   const recorded = state.fs ? { ...state, history: [...state.history, input] } : state;
-  const result = runChain(recorded, splitAnd(input));
+  const result = runChain(recorded, splitLine(input));
   return { ...result, lines: result.clear ? [] : [echo, ...result.lines] };
 }
 
-/** `a && b`: split on `&&` outside quotes. */
-function splitAnd(input: string): string[] {
-  const parts: string[] = [];
+/** Splits a line on `;` and `&&` outside quotes. */
+function splitLine(input: string): Part[] {
+  const parts: Part[] = [];
   let quote = '';
   let start = 0;
+  let after: Part['after'] = ';';
   for (let i = 0; i < input.length; i++) {
     const ch = input[i];
     if (quote) {
       if (ch === quote) quote = '';
     } else if (ch === '"' || ch === "'") quote = ch;
-    else if (ch === '&' && input[i + 1] === '&') {
-      parts.push(input.slice(start, i).trim());
-      start = i + 2;
-      i++;
+    else if (ch === ';' || (ch === '&' && input[i + 1] === '&')) {
+      parts.push({ text: input.slice(start, i).trim(), after });
+      after = ch === ';' ? ';' : '&&';
+      start = ch === ';' ? i + 1 : i + 2;
+      if (ch === '&') i++;
     }
   }
-  parts.push(input.slice(start).trim());
-  return parts;
+  parts.push({ text: input.slice(start).trim(), after });
+  return parts.filter(p => p.text !== '');
 }
 
-/** Runs each part while the one before worked (printed no error). `read` pauses the chain. */
-function runChain(state: TerminalState, parts: string[]): RunResult {
+/** Runs the parts in order; a part after `&&` is skipped when the one before failed. `read` pauses. */
+function runChain(state: TerminalState, parts: Part[]): RunResult {
   let current = state;
   const lines: TerminalLine[] = [];
   for (let i = 0; i < parts.length; i++) {
-    const result = runOne(current, parts[i]);
+    if (parts[i].after === '&&' && current.status !== 0) continue;
+    const result = runOne(current, parts[i].text);
     if (result.clear) return result;
     current = result.state;
     lines.push(...result.lines);
@@ -116,7 +127,6 @@ function runChain(state: TerminalState, parts: string[]): RunResult {
       current = { ...current, reading: { ...current.reading, then: parts.slice(i + 1) } };
       break;
     }
-    if (result.lines.some(l => l.kind === 'error')) break;
   }
   return { state: current, lines, clear: false };
 }
@@ -126,7 +136,7 @@ function answerRead(state: TerminalState, rawInput: string): RunResult {
   const { name, secret, then } = state.reading!;
   const value = rawInput.trim();
   const vars = { ...state.vars, [name]: { value, exported: state.vars[name]?.exported ?? false } };
-  const next = { ...state, vars, reading: null };
+  const next = { ...state, vars, reading: null, status: 0 };
   const shown: TerminalLine[] = secret ? [] : [{ kind: 'output', text: rawInput }];
   if (!then.length) return { state: next, lines: shown, clear: false };
   const rest = runChain(next, then);
@@ -134,8 +144,13 @@ function answerRead(state: TerminalState, rawInput: string): RunResult {
 }
 
 function runOne(state: TerminalState, input: string): RunResult {
-  const done = (lines: TerminalLine[], next: TerminalState = state): RunResult => ({
-    state: next,
+  // Without an explicit code, a command that printed an error failed (1); otherwise it worked (0).
+  const done = (
+    lines: TerminalLine[],
+    next: TerminalState = state,
+    status?: number
+  ): RunResult => ({
+    state: { ...next, status: status ?? (lines.some(l => l.kind === 'error') ? 1 : 0) },
     lines,
     clear: false,
   });
@@ -148,12 +163,19 @@ function runOne(state: TerminalState, input: string): RunResult {
   );
   if (canned) {
     const next = canned.effect && state.fs ? applyEffect(state, canned.effect) : state;
-    return done(canned.output === '' ? [] : [{ kind: 'output', text: canned.output }], next);
+    return done(
+      canned.output === '' ? [] : [{ kind: 'output', text: canned.output }],
+      next,
+      canned.exit ?? 0
+    );
   }
 
-  const { tokens } = tokenize(state.fs ? expand(input, state.vars) : input);
+  const { tokens } = tokenize(state.fs ? expand(input, state.vars, state.status) : input);
   const verb = tokens[0] ?? '';
-  if (state.fs && /^(\.{1,2}\/|\/|~\/)/.test(verb)) return done(runFile(state.fs, verb));
+  if (state.fs && /^(\.{1,2}\/|\/|~\/)/.test(verb)) {
+    const ran = runFile(state.fs, verb);
+    return done(ran.lines, state, ran.status);
+  }
   if (state.fs && (SHELL.includes(verb) || ASSIGNMENT.test(verb))) {
     const result = runShell(state, tokens);
     return done(result.lines, result.state);
@@ -163,10 +185,14 @@ function runOne(state: TerminalState, input: string): RunResult {
     return done(result.lines, result.state);
   }
   if (isKnownProgram(verb)) return done([{ kind: 'note', text: NOT_IN_SESSION }]);
-  return done([
-    { kind: 'error', text: `${verb}: command not found` },
-    { kind: 'note', text: 'Check the spelling, or type help.' },
-  ]);
+  return done(
+    [
+      { kind: 'error', text: `bash: ${verb}: command not found` },
+      { kind: 'note', text: 'Check the spelling, or type help.' },
+    ],
+    state,
+    127
+  );
 }
 
 // ---- shell variables and history (Linux-basics sessions only) ----
@@ -175,7 +201,7 @@ const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 
 /** Replaces `$NAME` and `${NAME}` outside single quotes, as bash does. Unset names give "". */
-export function expand(input: string, vars: TerminalState['vars']): string {
+export function expand(input: string, vars: TerminalState['vars'], status = 0): string {
   let out = '';
   let single = false;
   for (let i = 0; i < input.length; i++) {
@@ -183,6 +209,11 @@ export function expand(input: string, vars: TerminalState['vars']): string {
     if (ch === "'") single = !single;
     if (ch !== '$' || single) {
       out += ch;
+      continue;
+    }
+    if (input[i + 1] === '?') {
+      out += String(status);
+      i++;
       continue;
     }
     const m = /^\{([A-Za-z_][A-Za-z0-9_]*)\}|^([A-Za-z_][A-Za-z0-9_]*)/.exec(input.slice(i + 1));
@@ -451,21 +482,33 @@ function longListing(fs: Fs, items: Listed[], withTotal: boolean): string {
   return [...(withTotal ? [`total ${total}`] : []), ...lines].join('\n');
 }
 
-/** `./hello.sh`: runs only a file whose owner has x, as bash would. */
-function runFile(fs: Fs, command: string): TerminalLine[] {
+/** `./hello.sh`: runs only a file whose owner has x, as bash would (126 not runnable, 127 missing). */
+function runFile(fs: Fs, command: string): { lines: TerminalLine[]; status: number } {
   const target = resolve(fs, command);
   if (!inside(fs, target))
-    return [{ kind: 'note', text: `${target} is outside the practice folder. ${NOT_IN_SESSION}` }];
-  if (isDir(fs, target)) return [{ kind: 'error', text: `bash: ${command}: Is a directory` }];
+    return {
+      lines: [
+        { kind: 'note', text: `${target} is outside the practice folder. ${NOT_IN_SESSION}` },
+      ],
+      status: 0,
+    };
+  if (isDir(fs, target))
+    return { lines: [{ kind: 'error', text: `bash: ${command}: Is a directory` }], status: 126 };
   if (!isFile(fs, target))
-    return [{ kind: 'error', text: `bash: ${command}: No such file or directory` }];
+    return {
+      lines: [{ kind: 'error', text: `bash: ${command}: No such file or directory` }],
+      status: 127,
+    };
   if (modeOf(fs, target)[2] !== 'x')
-    return [
-      { kind: 'error', text: `bash: ${command}: Permission denied` },
-      { kind: 'note', text: `${nameOf(target)} has no x (run) permission yet. ls -l shows it.` },
-    ];
+    return {
+      lines: [
+        { kind: 'error', text: `bash: ${command}: Permission denied` },
+        { kind: 'note', text: `${nameOf(target)} has no x (run) permission yet. ls -l shows it.` },
+      ],
+      status: 126,
+    };
   const output = fs.meta[target]?.runs ?? '';
-  return output === '' ? [] : [{ kind: 'output', text: output }];
+  return { lines: output === '' ? [] : [{ kind: 'output', text: output }], status: 0 };
 }
 
 function withFs(state: TerminalState, fs: Fs): TerminalState {

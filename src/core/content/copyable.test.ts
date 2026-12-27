@@ -50,4 +50,19 @@ describe('copyable command checks', () => {
       ]).join(' ')
     ).toContain('shell');
   });
+
+  it('allows only plain sudo apt update and sudo apt install', () => {
+    expect(commandProblems('sudo apt update')).toEqual([]);
+    expect(commandProblems('sudo apt install python3-venv')).toEqual([]);
+    for (const line of [
+      'sudo apt',
+      'sudo apt install',
+      'sudo apt remove python3',
+      'sudo apt install python3-venv && sudo rm -rf /',
+      'sudo apt install $(cat list)',
+      'sudo sudo apt update',
+      'sudo chmod 777 hi.sh',
+    ])
+      expect(commandProblems(line)).toContain('uses sudo');
+  });
 });

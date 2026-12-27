@@ -47,4 +47,21 @@ export const track1Cases: Partial<Record<ChallengeId, Cases>> = {
       'mkdir ~/projects /site',
     ],
   },
+  ['ch-s10-env-in-git' as ChallengeId]: {
+    accept: [
+      'git add weather.py',
+      'git add ./weather.py',
+      'git add weather.py .gitignore',
+      'git add .gitignore weather.py',
+      'git  add  weather.py',
+    ],
+    reject: ['git push', 'git add', 'git commit -m "Weather app"'],
+    nearMiss: [
+      'git add weather.env weather.py',
+      'git add weather.py weather.env',
+      'git add .',
+      'git add -A',
+      'git add weather.env',
+    ],
+  },
 };
