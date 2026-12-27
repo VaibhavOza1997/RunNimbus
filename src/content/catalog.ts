@@ -17,20 +17,19 @@ export const WRITTEN_TITLES: Record<string, string> = {
   's02-files': 'Files and folders',
   's03-users-permissions': 'Users, root and permissions',
   's04-env-history': 'Settings and history',
+  's05-install-pipes': 'Pipes, errors and installing safely',
+  's06-localhost-ports': 'Processes, localhost and ports',
+  's07-images-containers': 'Images and containers',
+  's08-run-tags': 'Run, stop and tags',
+  's09-publish-ports': 'Publishing ports',
+  's10-config-secrets': 'Config and secrets',
+  's11-dockerfile': 'Writing a Dockerfile',
+  's12-non-root-user': 'Running as non-root',
+  's13-capstone': 'Capstone: ship weather.py',
 };
 
 /** Working titles for sessions not written yet, so the home page shows what Track 1 will cover. */
-export const PLANNED_TITLES: Record<string, string> = {
-  's05-install-pipes': 'Installing tools and pipes',
-  's06-localhost-ports': 'Localhost and ports',
-  's07-images-containers': 'Images and containers',
-  's08-run-tags': 'Running containers and tags',
-  's09-publish-ports': 'Publishing ports',
-  's10-config-secrets': 'Config and secrets',
-  's11-dockerfile': 'Your first Dockerfile',
-  's12-non-root-user': 'Running as a non-root user',
-  's13-capstone': 'Capstone: put it all together',
-};
+export const PLANNED_TITLES: Record<string, string> = {};
 
 /**
  * Every mistake in the course: its short name and the session where you meet it. Used by the Field Guide
@@ -66,6 +65,96 @@ export const MISTAKES: Record<string, { title: string; sessionId: SessionId; cat
     title: 'A secret in your shell history',
     sessionId: 's04-env-history' as SessionId,
     category: 'secrets',
+  },
+  'm-curl-pipe-sh': {
+    title: 'Piping a download into sh',
+    sessionId: 's05-install-pipes' as SessionId,
+    category: 'supply-chain',
+  },
+  'm-script-no-x': {
+    title: 'Running a script without x',
+    sessionId: 's05-install-pipes' as SessionId,
+    category: 'least-privilege',
+  },
+  'm-port-already-used': {
+    title: 'Starting a second server copy',
+    sessionId: 's06-localhost-ports' as SessionId,
+    category: 'network-exposure',
+  },
+  'm-server-all-interfaces': {
+    title: 'Server open to the network',
+    sessionId: 's06-localhost-ports' as SessionId,
+    category: 'network-exposure',
+  },
+  'm-container-as-vm': {
+    title: 'Treating a container as a VM',
+    sessionId: 's07-images-containers' as SessionId,
+    category: 'reproducibility',
+  },
+  'm-host-only-works': {
+    title: 'It works on my machine',
+    sessionId: 's07-images-containers' as SessionId,
+    category: 'reproducibility',
+  },
+  'm-latest-tag': {
+    title: 'Using the latest tag',
+    sessionId: 's08-run-tags' as SessionId,
+    category: 'reproducibility',
+  },
+  'm-files-in-container': {
+    title: 'Keeping files in a container',
+    sessionId: 's08-run-tags' as SessionId,
+    category: 'destructive-command',
+  },
+  'm-app-binds-container-localhost': {
+    title: 'App on container localhost',
+    sessionId: 's09-publish-ports' as SessionId,
+    category: 'network-exposure',
+  },
+  'm-publish-all-interfaces': {
+    title: 'Port published to every network',
+    sessionId: 's09-publish-ports' as SessionId,
+    category: 'network-exposure',
+  },
+  'm-secret-on-command-line': {
+    title: 'Token typed into docker run',
+    sessionId: 's10-config-secrets' as SessionId,
+    category: 'secrets',
+  },
+  'm-secret-baked-env': {
+    title: 'Token baked into an image',
+    sessionId: 's10-config-secrets' as SessionId,
+    category: 'secrets',
+  },
+  'm-env-file-in-git': {
+    title: 'Env file committed to git',
+    sessionId: 's10-config-secrets' as SessionId,
+    category: 'secrets',
+  },
+  'm-env-not-passed': {
+    title: 'Shell variable not passed',
+    sessionId: 's10-config-secrets' as SessionId,
+    category: 'secrets',
+  },
+  'm-copy-everything': {
+    title: 'COPY . . with a secret file',
+    sessionId: 's11-dockerfile' as SessionId,
+    category: 'secrets',
+  },
+  'm-unpinned-base': {
+    title: 'Unpinned base image',
+    sessionId: 's11-dockerfile' as SessionId,
+    category: 'supply-chain',
+  },
+  'm-container-as-root': {
+    title: 'Container running as root',
+    sessionId: 's12-non-root-user' as SessionId,
+    category: 'least-privilege',
+  },
+  'm-non-root-system-write': {
+    title: 'Writing system folders as app',
+    sessionId: 's12-non-root-user' as SessionId,
+    category: 'least-privilege',
   },
 };
 

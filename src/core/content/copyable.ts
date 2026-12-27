@@ -11,7 +11,15 @@ export function commandProblems(line: string): string[] {
   const { tokens } = tokenize(line);
   if (tokens.length === 0) return problems;
 
-  if (tokens.includes('sudo')) problems.push('uses sudo');
+  // Installing system software is the one fair use of sudo a learner copies (D46):
+  // `sudo apt update` and `sudo apt install <packages>`, with nothing else on the line.
+  const aptOnly =
+    tokens[0] === 'sudo' &&
+    tokens[1] === 'apt' &&
+    (tokens.length === 3 ? tokens[2] === 'update' : tokens[2] === 'install' && tokens.length > 3) &&
+    tokens.filter(t => t === 'sudo').length === 1 &&
+    !/[;&|`$<>]/.test(line);
+  if (tokens.includes('sudo') && !aptOnly) problems.push('uses sudo');
   if (tokens.includes('--privileged')) problems.push('uses --privileged');
   if (/\b(curl|wget)\b[^|]*\|\s*(sudo\s+)?(sh|bash)\b/.test(line))
     problems.push('pipes a download into a shell');

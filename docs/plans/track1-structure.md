@@ -45,7 +45,7 @@ Practice AI phases: **A** = obvious (one line, mistake in plain sight); **B** = 
 | 12 | Running as non-root | `USER`; root in a container still matters; file ownership | s03 (main review), s09 | "root in a container is harmless" | 1/2 C | harden weather.py's image |
 | 13 | Capstone: ship weather.py | **no new concepts** | everything, mixed | all of the above | 2/4 C (multi-line, mixed categories) + real-run steps | ship it; Maya, Dev, Priya and Leo return |
 
-Total: 12 correct, 28 flawed (30%), spread unevenly so there is no pattern. From s05, every session has at least one `broken` item with a real error.
+Total: 12 correct, 28 flawed (30%), spread unevenly so there is no pattern. From s05, every session has at least one `broken` item with a real error. **As written (D47):** 12 correct, 29 flawed; s10 has 0/4 and s11 1/3 so each keeps a recorded `broken` item.
 
 ## 4. Session template (about 12 minutes)
 

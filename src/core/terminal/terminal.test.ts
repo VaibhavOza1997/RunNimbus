@@ -6,7 +6,10 @@ const linuxScript: TerminalScript = {
   id: ids.terminal('t-files'),
   sessionId: ids.session('s02-files'),
   start: { cwd: '/home/student', files: ['/home/student/notes.txt', '/home/student/.hidden'] },
-  commands: [{ pattern: 'whoami', output: 'student' }],
+  commands: [
+    { pattern: 'whoami', output: 'student' },
+    { pattern: 'grep pear fruit.txt', output: '', exit: 1 },
+  ],
 };
 
 const dockerScript: TerminalScript = {
@@ -48,7 +51,7 @@ describe('practice terminal', () => {
 
   it('answers a typo with command not found and no success output', () => {
     const result = run(createTerminal(dockerScript), 'dcoker ps');
-    expect(result.lines[1]).toEqual({ kind: 'error', text: 'dcoker: command not found' });
+    expect(result.lines[1]).toEqual({ kind: 'error', text: 'bash: dcoker: command not found' });
     expect(texts(result)).not.toContain('CONTAINER ID');
   });
 
@@ -254,6 +257,42 @@ describe('practice terminal', () => {
       const result = runAll(fresh(), ['cd nowhere && export SEEN=yes']);
       expect(result.state.vars.SEEN).toBeUndefined();
       expect(out(result)).toContain('No such file or directory');
+    });
+  });
+
+  describe('exit codes', () => {
+    const fresh = () => createTerminal(linuxScript);
+    const out = (result: ReturnType<typeof run>) =>
+      result.lines
+        .filter(l => l.kind !== 'input')
+        .map(l => l.text)
+        .join('\n');
+
+    it('$? holds 0 after success, 1 after an error, 127 after a typo, as bash does', () => {
+      expect(out(runAll(fresh(), ['pwd', 'echo $?']))).toBe('0');
+      expect(out(runAll(fresh(), ['cat nope.txt', 'echo $?']))).toBe('1');
+      expect(out(runAll(fresh(), ['pyhton3 --version', 'echo $?']))).toBe('127');
+      expect(out(run(fresh(), 'pyhton3 --version'))).toContain('bash: pyhton3: command not found');
+    });
+
+    it('a scripted command with no output can still fail', () => {
+      expect(out(run(fresh(), 'grep pear fruit.txt; echo $?'))).toBe('1');
+      expect(out(run(fresh(), 'grep pear fruit.txt && echo found'))).toBe('');
+    });
+
+    it('; always runs the next command, && only after a 0', () => {
+      expect(out(run(fresh(), 'cat nope.txt; echo next'))).toContain('next');
+      expect(out(run(fresh(), 'cat nope.txt && echo next'))).not.toContain('next');
+      expect(out(run(fresh(), "echo 'a;b'"))).toBe('a;b');
+    });
+
+    it('running a file without x is 126, a missing file 127', () => {
+      const script = {
+        ...linuxScript,
+        start: { ...linuxScript.start!, files: ['/home/student/hi.sh'] },
+      };
+      expect(out(runAll(createTerminal(script), ['./hi.sh', 'echo $?']))).toBe('126');
+      expect(out(runAll(createTerminal(script), ['./nope.sh', 'echo $?']))).toBe('127');
     });
   });
 });

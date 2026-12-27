@@ -122,6 +122,8 @@ export type Challenge = RiskyChallenge | CorrectChallenge;
 export interface TerminalCommand {
   pattern: string;
   output: string;
+  /** Exit code for `$?` and `&&`. Default 0; `grep` with no match is 1. */
+  exit?: number;
   effect?: { mkdir?: string; cd?: string; rm?: string; touch?: string };
 }
 
